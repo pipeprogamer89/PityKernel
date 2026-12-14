@@ -22,6 +22,17 @@ uname -r  ->  4.14.355-openela-PityKernel+
 
 ---
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/1.jpg" width="24%" alt="PityKernel Manager — screenshot 1">
+  <img src="docs/screenshots/2.jpg" width="24%" alt="PityKernel Manager — screenshot 2">
+  <img src="docs/screenshots/3.jpg" width="24%" alt="PityKernel Manager — screenshot 3">
+  <img src="docs/screenshots/4.jpg" width="24%" alt="PityKernel Manager — screenshot 4">
+</p>
+
+---
+
 ## Download
 
 Grab the flashable zip from the [**Releases**](../../releases) page:

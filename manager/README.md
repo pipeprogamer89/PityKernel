@@ -5,6 +5,15 @@ Companion Android app for **PityKernel** on the LG V50 (`flashlmdd`).
 The app only enables its controls when `uname -r` contains `PityKernel`, so it is safe
 to install on any device but will not touch stock kernels.
 
+## Screenshots
+
+<p align="center">
+  <img src="../docs/screenshots/1.jpg" width="24%" alt="PityKernel Manager — screenshot 1">
+  <img src="../docs/screenshots/2.jpg" width="24%" alt="PityKernel Manager — screenshot 2">
+  <img src="../docs/screenshots/3.jpg" width="24%" alt="PityKernel Manager — screenshot 3">
+  <img src="../docs/screenshots/4.jpg" width="24%" alt="PityKernel Manager — screenshot 4">
+</p>
+
 ## Features
 
 - **KCAL** — live display calibration through `/sys/class/kcal/`
