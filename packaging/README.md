@@ -4,10 +4,10 @@ The release zip is a **raw boot image write**, not an AnyKernel3 repack. It
 contains:
 
 ```
-99pitykernel.sh                  memory/schedutil tuning (Magisk service.d)
+99pitykernel.sh                  memory/schedutil/v1.1 tuning (Magisk service.d)
 boot.img                         complete image, header copied from a working boot
-PityKernelManager.apk            companion app
-99pitymanager-install.sh         one-shot app installer (service.d)
+PityKernelManager.apk            companion app (1.1.0)
+KernelSU-Next-manager.apk        KernelSU-Next manager (v3.4.2, expected signature)
 META-INF/com/google/android/update-binary
 META-INF/com/google/android/updater-script
 ```
@@ -34,6 +34,7 @@ You need a working `boot.img` from the same ROM (`TEMPLATE`) and AOSP
 # 2. build the app
 cd manager && ANDROID_HOME="$HOME/Android/Sdk" ./build.sh && cd ..
 cp manager/build/PityKernelManager.apk packaging/
+cp /path/to/KernelSU-Next-manager.apk packaging/   # optional, bundled as-is
 
 # 3. create the zip
 cd packaging
@@ -55,8 +56,8 @@ output path.
    `/sdcard/boot_backup-pity-<timestamp>.img`,
 3. extracts and writes `boot.img` with `dd ... conv=fsync`,
 4. installs `99pitykernel.sh` into `/data/adb/service.d` when available,
-5. leaves `PityKernelManager.apk` on `/sdcard` and schedules a one-shot
-   `pm install` for the next boot.
+5. copies `PityKernelManager.apk` and `KernelSU-Next-manager.apk` to `/sdcard` and
+   writes a one-shot `service.d` script that installs both on the next boot.
 
 It never touches `dtbo`, `super`, `data` or `metadata`.
 

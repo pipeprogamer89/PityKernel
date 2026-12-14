@@ -37,8 +37,9 @@ uname -r  ->  4.14.355-openela-PityKernel+
 
 Grab the flashable zip from the [**Releases**](../../releases) page:
 
-- `PityKernel-4.14.355-openela-PityKernel+-flashlmdd.zip` — raw `boot.img` + tuning script + Manager APK
-- `PityKernelManager.apk` — the companion app
+- `PityKernel-4.14.355-openela-PityKernel+-flashlmdd-v1.1.zip` — raw `boot.img` + tuning script + both APKs
+- `PityKernelManager.apk` — the companion app (1.1.0)
+- `KernelSU-Next-manager.apk` — KernelSU-Next manager (v3.4.2) required for root
 - `SHA256SUMS.txt` — checksums
 
 The zip is meant for the **LineageOS recovery**. It writes the **active `boot` slot**
@@ -69,9 +70,41 @@ adb shell 'uname -r'          # 4.14.355-openela-PityKernel+
 adb shell 'ls /sys/class/kcal'
 ```
 
+The zip also copies `KernelSU-Next-manager.apk` and `PityKernelManager.apk` to
+`/sdcard` and installs both on the first boot. Open **KernelSU-Next** and tap
+**Install** so it downloads `ksud`; `su` becomes available after that.
+
 To roll back, restore the backup boot image written by the installer
 (`/sdcard/boot_backup-pity-<timestamp>.img`) to the `boot` partition, or restore
 the stock boot image of your ROM using fastboot or your usual method.
+
+---
+
+## What's new in v1.1
+
+| Feature | Control | Default |
+|---|---|---|
+| **KernelSU-Next** (manual hooks, 4.14 non-GKI) | KernelSU-Next app | active |
+| **Simple LMK** | `/sys/module/lowmemorykiller/parameters/minfree` | active |
+| **CASS** (Capacity Aware Superset Scheduler) | automatic | active |
+| **Tri-cluster API + cpumasks** | `/sys/kernel/tricluster/{little,big,prime,affinity}` | read-only |
+| **devfreq GPU boost** | `/sys/module/devfreq_boost/parameters/{boost_freq,boost_ms}` | 499 MHz / 80 ms |
+| **CAF CPU boost** | `/sys/module/cpu_boost/parameters/input_boost_ms` | off until configured |
+| **Adrenoboost** | `/sys/module/governor_msm_adreno_tz/parameters/adrenoboost` | 0 |
+| **Wakelock Blocker v1.1.0** | `/sys/class/misc/boeffla_wakelock_blocker/` | empty (blocks nothing) |
+| **Dynamic Fsync** | `/sys/kernel/dyn_fsync/dyn_fsync_active` | 0 (off) |
+
+Notes:
+
+- **KernelSU-Next** uses manual hooks on 4.14 non-GKI (`fs/exec.c`, `fs/open.c`,
+  `fs/stat.c`, `fs/read_write.c`, `drivers/input/input.c`, `kernel/reboot.c`,
+  `kernel/sys.c`). Install the bundled manager (v3.4.2, signature
+  `79e590…`) and tap **Install** so it downloads `ksud`; `su` starts responding
+  after that.
+- **Simple LMK** replaces the old lowmemorykiller, so the defconfig disables
+  `ANDROID_LOW_MEMORY_KILLER`, `MEMCG` and `PSI`.
+- **Dynamic Fsync** starts at `0`, so `fsync()` keeps blocking and a power loss
+  should not corrupt `/data`. Enable it from the Manager if write speed matters.
 
 ---
 
@@ -143,11 +176,13 @@ while keeping `SLAB_FREELIST_HARDENED/RANDOM`, `FORTIFY_SOURCE`,
 
 ### PityKernel Manager
 
-The app bundled in the zip (`manager/` in this repo) exposes KCAL, schedutil
-per-cluster limits, Adreno governor and frequency limits, zram algorithm/swap,
-thermal zones and three presets (*Battery saver*, *Daily smooth*, *Game 675 MHz*).
+The app bundled in the zip (`manager/` in this repo, v1.1.0) exposes KCAL,
+schedutil per-cluster limits, Adreno governor and frequency limits, zram
+algorithm/swap, thermal zones and three presets (*Battery saver*, *Daily smooth*,
+*Game 675 MHz*). The **System → PityKernel · extras** tab adds Adrenoboost, CPU
+and devfreq boost, Wakelock Blocker, Dynamic Fsync and tri-cluster info.
 It only enables writes when `uname -r` contains `PityKernel`, and needs root
-(Magisk/KernelSU) for changes.
+(KernelSU-Next or Magisk) for changes.
 
 ---
 

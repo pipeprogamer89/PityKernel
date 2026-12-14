@@ -36,6 +36,30 @@ public final class Kernel {
 
     public static final String THERMAL = "/sys/class/thermal";
 
+    /* PityKernel extras */
+    public static final String ADRENOBOOST =
+            "/sys/module/governor_msm_adreno_tz/parameters/adrenoboost";
+    public static final String CPU_BOOST_MS =
+            "/sys/module/cpu_boost/parameters/input_boost_ms";
+    public static final String CPU_BOOST_FREQ =
+            "/sys/module/cpu_boost/parameters/input_boost_freq";
+    public static final String DEVFREQ_BOOST_FREQ =
+            "/sys/module/devfreq_boost/parameters/boost_freq";
+    public static final String DEVFREQ_BOOST_MS =
+            "/sys/module/devfreq_boost/parameters/boost_ms";
+    public static final String WL_BLOCKER =
+            "/sys/class/misc/boeffla_wakelock_blocker/wakelock_blocker";
+    public static final String WL_BLOCKER_DEFAULT =
+            "/sys/class/misc/boeffla_wakelock_blocker/wakelock_blocker_default";
+    public static final String WL_BLOCKER_VERSION =
+            "/sys/class/misc/boeffla_wakelock_blocker/version";
+    public static final String DYN_FSYNC =
+            "/sys/kernel/dyn_fsync/dyn_fsync_active";
+    public static final String TRI_LITTLE = "/sys/kernel/tricluster/little";
+    public static final String TRI_BIG = "/sys/kernel/tricluster/big";
+    public static final String TRI_PRIME = "/sys/kernel/tricluster/prime";
+    public static final String TRI_AFFINITY = "/sys/kernel/tricluster/affinity";
+
     public static final String BOOT_DIR = "/data/adb/pitymanager";
     public static final String BOOT_SCRIPT = "/data/adb/service.d/99pitymanager.sh";
 

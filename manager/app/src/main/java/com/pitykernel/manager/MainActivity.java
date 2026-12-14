@@ -101,6 +101,13 @@ public class MainActivity extends Activity {
     private final LinkedHashMap<String, TextView> thermalRows = new LinkedHashMap<>();
     private SliderRow[] downRate = new SliderRow[3];
 
+    /* PityKernel extras */
+    private Spinner adrenoBoostSpin;
+    private SliderRow cpuBoostMsRow, devfreqBoostFreqRow, devfreqBoostMsRow;
+    private Switch dynFsyncSwitch;
+    private TextView wlBlockerInfo, triClusterInfo;
+    private boolean extrasLoading = false;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -1136,6 +1143,9 @@ public class MainActivity extends Activity {
         }
         col.addView(tune);
 
+        col.addView(Ui.section(this, "PityKernel · extras"));
+        buildExtras(col);
+
         LinearLayout boot = Ui.card(this);
         LinearLayout brow = Ui.h(this);
         LinearLayout bcol = Ui.v(this);
@@ -1159,7 +1169,7 @@ public class MainActivity extends Activity {
         LinearLayout about = Ui.card(this);
         about.addView(Ui.title(this, "Acerca de"));
         TextView a = Ui.caption(this,
-                "PityKernel Manager 1.0 · app propia basada en la arquitectura de "
+                "PityKernel Manager 1.1 · por pipecitooficial · app propia basada en la arquitectura de "
                         + "RvKernel-Manager (GPLv3). Adaptada a los nodos de PityKernel "
                         + "4.14.355-openela para LG V50 (flashlmdd). No modifica el kernel.");
         a.setPadding(0, Ui.dp(this, 6), 0, 0);
@@ -1179,11 +1189,170 @@ public class MainActivity extends Activity {
         return sv;
     }
 
+    // ------------------------------------------------------- pitykernel extras
+
+    private void buildExtras(LinearLayout col) {
+        // GPU / CPU boosts
+        LinearLayout boost = Ui.card(this);
+        boost.addView(Ui.title(this, "Boosts"));
+
+        LinearLayout ar = Ui.h(this);
+        ar.setPadding(0, Ui.dp(this, 8), 0, 0);
+        ar.addView(Ui.tv(this, "Adrenoboost", 13, Ui.DIM, false),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        adrenoBoostSpin = spinner(new String[]{"0 · libre", "1", "2", "3"}, 0);
+        adrenoBoostSpin.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(AdapterView<?> parent, View v, int pos, long id) {
+                if (extrasLoading || !root) return;
+                Kernel.write(Kernel.ADRENOBOOST, pos);
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) { }
+        });
+        ar.addView(adrenoBoostSpin, new LinearLayout.LayoutParams(Ui.dp(this, 130),
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        boost.addView(ar);
+
+        cpuBoostMsRow = new SliderRow("CPU input boost · duración", 500, 0, p -> p + " ms");
+        cpuBoostMsRow.onCommit = p -> { if (root) Kernel.write(Kernel.CPU_BOOST_MS, p); };
+        boost.addView(cpuBoostMsRow.root);
+
+        TextView cpuBoostBtn = Ui.button(this, "Activar CPU input boost", false);
+        LinearLayout.LayoutParams cblp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cblp.topMargin = Ui.dp(this, 10);
+        boost.addView(cpuBoostBtn, cblp);
+        cpuBoostBtn.setOnClickListener(v -> {
+            if (!root) { toast("Necesitás root"); return; }
+            io.execute(() -> Kernel.su("echo '0:1209600 1:1209600 2:1209600 3:1209600 "
+                    + "4:1804800 5:1804800 6:1804800 7:2419200' > " + Kernel.CPU_BOOST_FREQ));
+            toast("CPU boost configurado");
+        });
+
+        devfreqBoostFreqRow = new SliderRow("GPU devfreq boost · piso", 675, 499,
+                p -> p == 0 ? "off" : p + " MHz");
+        devfreqBoostFreqRow.onCommit = p -> {
+            if (root) Kernel.write(Kernel.DEVFREQ_BOOST_FREQ, (long) p * 1000000L);
+        };
+        boost.addView(devfreqBoostFreqRow.root);
+
+        devfreqBoostMsRow = new SliderRow("GPU devfreq boost · duración", 500, 80,
+                p -> p + " ms");
+        devfreqBoostMsRow.onCommit = p -> { if (root) Kernel.write(Kernel.DEVFREQ_BOOST_MS, p); };
+        boost.addView(devfreqBoostMsRow.root);
+        col.addView(boost);
+
+        // Wakelock blocker
+        LinearLayout wl = Ui.card(this);
+        wl.addView(Ui.title(this, "Wakelock Blocker v1.1.0"));
+        wlBlockerInfo = Ui.caption(this, "leyendo…");
+        wlBlockerInfo.setPadding(0, Ui.dp(this, 6), 0, 0);
+        wl.addView(wlBlockerInfo);
+        LinearLayout wlRow = Ui.h(this);
+        wlRow.setPadding(0, Ui.dp(this, 10), 0, 0);
+        TextView wlSoft = Ui.chipButton(this, "bloquear scan WiFi", false);
+        wlSoft.setOnClickListener(v -> writeWl("wlan_pno_wl;wlan_extscan_wl"));
+        TextView wlClear = Ui.chipButton(this, "no bloquear", false);
+        wlClear.setOnClickListener(v -> writeWl("none"));
+        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        gap.rightMargin = Ui.dp(this, 8);
+        wlRow.addView(wlSoft, gap);
+        wlRow.addView(wlClear);
+        wl.addView(wlRow);
+        col.addView(wl);
+
+        // Dynamic fsync
+        LinearLayout fs = Ui.card(this);
+        LinearLayout fr = Ui.h(this);
+        LinearLayout fc = Ui.v(this);
+        fc.addView(Ui.tv(this, "Dynamic Fsync", 14.5f, Ui.TEXT, true));
+        fc.addView(Ui.caption(this, "Apagado por defecto: el fsync normal protege /data."));
+        fr.addView(fc, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        dynFsyncSwitch = new Switch(this);
+        dynFsyncSwitch.getThumbDrawable().setTint(Ui.PRIMARY);
+        dynFsyncSwitch.getTrackDrawable().setTint(0xFF2A3846);
+        dynFsyncSwitch.setOnCheckedChangeListener((b, checked) -> {
+            if (extrasLoading || !root) return;
+            Kernel.write(Kernel.DYN_FSYNC, checked ? 1 : 0);
+        });
+        fr.addView(dynFsyncSwitch);
+        fs.addView(fr);
+        col.addView(fs);
+
+        // Tri-cluster
+        LinearLayout tri = Ui.card(this);
+        tri.addView(Ui.title(this, "Tri-cluster · cpumasks"));
+        triClusterInfo = Ui.caption(this, "leyendo…");
+        triClusterInfo.setPadding(0, Ui.dp(this, 6), 0, 0);
+        tri.addView(triClusterInfo);
+        TextView pin = Ui.button(this, "Fijar hilos críticos a big+Prime", false);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        plp.topMargin = Ui.dp(this, 10);
+        tri.addView(pin, plp);
+        pin.setOnClickListener(v -> {
+            if (!root) { toast("Necesitás root"); return; }
+            io.execute(() -> Kernel.write(Kernel.TRI_AFFINITY, 1));
+            toast("Afinidad aplicada a hilos críticos");
+        });
+        col.addView(tri);
+    }
+
+    private void writeWl(String list) {
+        if (!root) { toast("Necesitás root"); return; }
+        io.execute(() -> Kernel.su("echo '" + list + "' > " + Kernel.WL_BLOCKER));
+        h.postDelayed(this::refreshSystem, 400);
+        toast("Wakelock blocker actualizado");
+    }
+
+    private void refreshExtras(Map<String, String> m) {
+        String wl = m.get(Kernel.WL_BLOCKER);
+        if (wlBlockerInfo != null) {
+            wlBlockerInfo.setText("Lista usuario: "
+                    + (wl == null || wl.trim().isEmpty() || wl.trim().equals("none")
+                    ? "ninguna" : wl.trim())
+                    + "\nVersión: " + m.getOrDefault(Kernel.WL_BLOCKER_VERSION, "—"));
+        }
+        String little = m.getOrDefault(Kernel.TRI_LITTLE, "—");
+        String big = m.getOrDefault(Kernel.TRI_BIG, "—");
+        String prime = m.getOrDefault(Kernel.TRI_PRIME, "—");
+        if (triClusterInfo != null) {
+            triClusterInfo.setText("LITTLE: " + little + "\nbig: " + big
+                    + "\nPrime: " + prime);
+        }
+        extrasLoading = true;
+        if (adrenoBoostSpin != null) {
+            int a = Kernel.parseInt(m.get(Kernel.ADRENOBOOST), 0);
+            adrenoBoostSpin.setSelection(Math.max(0, Math.min(3, a)), false);
+        }
+        if (cpuBoostMsRow != null)
+            cpuBoostMsRow.setProgress(Kernel.parseInt(m.get(Kernel.CPU_BOOST_MS), 0));
+        if (devfreqBoostFreqRow != null)
+            devfreqBoostFreqRow.setProgress(Math.min(675,
+                    Kernel.parseInt(m.get(Kernel.DEVFREQ_BOOST_FREQ), 499200000) / 1000000));
+        if (devfreqBoostMsRow != null)
+            devfreqBoostMsRow.setProgress(Kernel.parseInt(m.get(Kernel.DEVFREQ_BOOST_MS), 80));
+        if (dynFsyncSwitch != null)
+            dynFsyncSwitch.setChecked(Kernel.parseInt(m.get(Kernel.DYN_FSYNC), 0) == 1);
+        extrasLoading = false;
+    }
+
     private void refreshSystem() {
         io.execute(() -> {
             Map<String, String> t = Kernel.readThermal();
             List<String> paths = new ArrayList<>();
             for (String p : Kernel.CPU_POLICIES) paths.add(p + "/schedutil/down_rate_limit_us");
+            paths.add(Kernel.ADRENOBOOST);
+            paths.add(Kernel.CPU_BOOST_MS);
+            paths.add(Kernel.DEVFREQ_BOOST_FREQ);
+            paths.add(Kernel.DEVFREQ_BOOST_MS);
+            paths.add(Kernel.WL_BLOCKER);
+            paths.add(Kernel.WL_BLOCKER_VERSION);
+            paths.add(Kernel.DYN_FSYNC);
+            paths.add(Kernel.TRI_LITTLE);
+            paths.add(Kernel.TRI_BIG);
+            paths.add(Kernel.TRI_PRIME);
             Map<String, String> m = Kernel.readMany(paths.toArray(new String[0]));
             boolean bootExists = Shell.rootCached()
                     ? Shell.su("test -f " + Kernel.BOOT_SCRIPT + " && echo yes").out.contains("yes")
@@ -1205,6 +1374,7 @@ public class MainActivity extends Activity {
                             m.get(Kernel.CPU_POLICIES[i] + "/schedutil/down_rate_limit_us"),
                             30000));
                 }
+                refreshExtras(m);
                 if (systemBoot != null) {
                     systemBoot.setText(bootExists
                             ? "Activo · /data/adb/service.d/99pitymanager.sh"

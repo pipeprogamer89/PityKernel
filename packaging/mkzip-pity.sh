@@ -7,7 +7,8 @@
 #
 # Usage:
 #   TEMPLATE=/path/to/stock_boot.img ./mkzip-pity.sh
-#   PityKernelManager.apk may be placed next to this script to bundle the app.
+#   PityKernelManager.apk and KernelSU-Next-manager.apk may be placed next to
+#   this script to bundle the apps.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -36,11 +37,15 @@ EOF
 
 cp "$HERE/update-binary" "$WORK/META-INF/com/google/android/update-binary"
 
-# Bundle the companion app when it is available next to this script.
+# Bundle the companion apps when they are available next to this script.
+# update-binary copies them to /sdcard and installs them on first boot.
 if [ -f "$HERE/PityKernelManager.apk" ]; then
 	cp "$HERE/PityKernelManager.apk" "$WORK/PityKernelManager.apk"
-	cp "$HERE/99pitymanager-install.sh" "$WORK/99pitymanager-install.sh"
 	echo "== app bundled: PityKernelManager.apk"
+fi
+if [ -f "$HERE/KernelSU-Next-manager.apk" ]; then
+	cp "$HERE/KernelSU-Next-manager.apk" "$WORK/KernelSU-Next-manager.apk"
+	echo "== app bundled: KernelSU-Next-manager.apk"
 fi
 
 rm -f "$ZIP"
