@@ -124,3 +124,4 @@ obj-$(CONFIG_RENAME_BLOCK_DEVICE) += rename_block_device.o
 obj-$(CONFIG_QTI_CRYPTO_COMMON) += crypto-qti-common.o
 obj-$(CONFIG_QTI_CRYPTO_TZ) += crypto-qti-tz.o
 obj-$(CONFIG_MACH_LGE) += lge/
+obj-$(CONFIG_TRICLUSTER) += tricluster.o

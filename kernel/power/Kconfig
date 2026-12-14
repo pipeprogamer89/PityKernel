@@ -310,6 +310,15 @@ config PM_CLK
 	def_bool y
 	depends on PM && HAVE_CLK
 
+config BOEFFLA_WL_BLOCKER
+	bool "Boeffla wakelock blocker"
+	default y
+	help
+	  Generic wakelock blocker (v1.1.0 by andip71). Wakelocks whose name
+	  appears in the configured list are ignored, and deactivated if they
+	  are already active. The list is controlled through
+	  /sys/class/misc/boeffla_wakelock_blocker/wakelock_blocker.
+
 config PM_GENERIC_DOMAINS
 	bool
 	depends on PM

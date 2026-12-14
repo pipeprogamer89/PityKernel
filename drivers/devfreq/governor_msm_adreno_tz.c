@@ -24,6 +24,17 @@
 #include <soc/qcom/scm.h>
 #include "governor.h"
 
+/*
+ * PityKernel: adrenoboost parameter.
+ * 0 = stock behaviour, 1..3 = bias the GPU one to three power levels higher
+ * while it is actually busy (> 50% busy time). Level 0 is the highest
+ * frequency in this governor's table, so a lower level index means a higher
+ * frequency.
+ */
+static unsigned int adrenoboost;
+module_param(adrenoboost, uint, 0644);
+MODULE_PARM_DESC(adrenoboost, "GPU boost bias while busy: 0 (off) to 3");
+
 static DEFINE_SPINLOCK(tz_lock);
 static DEFINE_SPINLOCK(sample_lock);
 static DEFINE_SPINLOCK(suspend_lock);
@@ -406,6 +417,11 @@ static int tz_get_target_freq(struct devfreq *devfreq, unsigned long *freq)
 		level = max(level, 0);
 		level = min_t(int, level, devfreq->profile->max_state - 1);
 	}
+
+	/* adrenoboost: bias the target level up while the GPU is loaded */
+	if (adrenoboost && stats.total_time &&
+	    (stats.busy_time * 100 / stats.total_time) > 50)
+		level = max_t(int, level - (int)adrenoboost, 0);
 
 	*freq = devfreq->profile->freq_table[level];
 	return 0;

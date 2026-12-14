@@ -263,6 +263,32 @@ config DEVFREQ_GOV_CDSPL3
 	  CDSP resource manager will use this governor to vote for L3 clock
 	  for IO-coherent traffic generated from CDSP
 
+config DEVFREQ_BOOST
+	bool "Devfreq input boost"
+	help
+	  Boosts a devfreq device (the GPU on this platform) to a configured
+	  minimum frequency when input events arrive, then drops the boost
+	  after the configured duration. This reduces frame drops during
+	  interaction without keeping the device at maximum frequency all the
+	  time.
+
+if DEVFREQ_BOOST
+
+config DEVFREQ_GPU_BOOST_FREQ
+	int "GPU boost frequency in Hz"
+	default 499200000
+	help
+	  Minimum GPU frequency requested during an input boost. Set to 0 to
+	  disable the frequency floor (the boost then has no effect).
+
+config DEVFREQ_INPUT_BOOST_DURATION_MS
+	int "Input boost duration in milliseconds"
+	default 80
+	help
+	  How long an input boost lasts after the last input event.
+
+endif
+
 source "drivers/devfreq/event/Kconfig"
 
 endif # PM_DEVFREQ

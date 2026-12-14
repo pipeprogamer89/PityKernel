@@ -321,3 +321,11 @@ config FILE_TABLE_DEBUG
 	  This option enables debug of the open files using a global filetable
 
 endmenu
+
+config DYNAMIC_FSYNC
+	bool "Dynamic Fsync"
+	help
+	  Skip non-datasync fsync() calls while enabled. Disabled by default;
+	  when off, fsync() keeps its normal blocking behaviour so /data is
+	  protected. Toggle at /sys/kernel/dyn_fsync/dyn_fsync_active.
+
