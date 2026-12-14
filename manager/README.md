@@ -28,8 +28,12 @@ to install on any device but will not touch stock kernels.
 - **Thermals** — per-zone readings (`cpu-*-usr`, `gpuss-0-usr`, PMIC, battery).
 - **Presets** — *Battery saver*, *Daily smooth* and *Game 675 MHz*, optionally
   re-applied 25 s after every boot.
+- **PityKernel extras** (`System → PityKernel · extras`, 1.1.0) — Adrenoboost,
+  CAF CPU boost, devfreq GPU boost, Wakelock Blocker, Dynamic Fsync and
+  tri-cluster info.
 
-Root is required for writes (Magisk or KernelSU). Read-only views work without root.
+Root is required for writes (KernelSU-Next or Magisk). Read-only views work
+without root.
 
 ## Build
 

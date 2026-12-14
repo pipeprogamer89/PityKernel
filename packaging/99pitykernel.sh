@@ -3,7 +3,8 @@
 #
 # El kernel ya trae lo pesado compilado dentro:
 #   LZ4 / LZ4HC / ZSTD  -> zram (lz4 es el default del kernel)
-#   PSI                 -> /proc/pressure/{cpu,io,memory}
+#   Simple LMK          -> mata por oom_score_adj (reemplaza al LMK viejo)
+#   CASS + KernelSU + tri-cluster + boosts
 #   DEBUG_INFO / PAGE_OWNER / SCHEDSTATS / IOMMU_DEBUG / IPC_LOGGING apagados
 # Aquí sólo se tocan parámetros en caliente, todo con guardas: si un nodo no
 # existe o no es escribible, se ignora. No puede dejar el equipo sin bootear.
@@ -39,3 +40,21 @@ for p in /sys/devices/system/cpu/cpufreq/policy*/schedutil; do
 	[ -w "$p/down_rate_limit_us" ] && echo 30000 > "$p/down_rate_limit_us" 2>/dev/null
 done
 log "schedutil: down_rate_limit_us=30000 (up sin tocar: lo maneja perfd)"
+
+# ------------------------------------------------------ PityKernel v1.1 ------
+# Dynamic Fsync: APAGADO a propósito. Encendido acelera escrituras pero puede
+# perder datos si el equipo se apaga de golpe; se activa desde el Manager.
+[ -w /sys/kernel/dyn_fsync/dyn_fsync_active ] && echo 0 > /sys/kernel/dyn_fsync/dyn_fsync_active 2>/dev/null
+
+# Adrenoboost: 0 = comportamiento stock. 1..3 sesga la GPU a mas frecuencia
+# solo mientras esta ocupada. Se sube desde el Manager si hace falta.
+[ -w /sys/module/governor_msm_adreno_tz/parameters/adrenoboost ] && echo 0 > /sys/module/governor_msm_adreno_tz/parameters/adrenoboost 2>/dev/null
+
+# Wakelock blocker: lista de usuario vacia (no bloquea nada por defecto).
+# El Manager permite bloquear los wakelocks de scan de WiFi.
+if [ -w /sys/class/misc/boeffla_wakelock_blocker/wakelock_blocker ]; then
+	cur=$(cat /sys/class/misc/boeffla_wakelock_blocker/wakelock_blocker 2>/dev/null)
+	[ -n "$cur" ] || echo none > /sys/class/misc/boeffla_wakelock_blocker/wakelock_blocker 2>/dev/null
+fi
+
+log "v1.1: ksu=$(ls -d /sys/kernel/ksu 2>/dev/null || echo no) dyn_fsync=$(cat /sys/kernel/dyn_fsync/dyn_fsync_active 2>/dev/null) tricluster=$(cat /sys/kernel/tricluster/prime 2>/dev/null)"

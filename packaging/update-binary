@@ -62,5 +62,32 @@ if [ -s /tmp/pk/99pitykernel.sh ]; then
   fi
 fi
 
-ui_print "PityKernel instalado. Reinicia el sistema."
+# PityKernel Manager (APK) por pipecitooficial
+unzip -o "$ZIPFILE" PityKernelManager.apk -d /tmp/pk >/dev/null 2>&1
+if [ -s /tmp/pk/PityKernelManager.apk ]; then
+  cp -f /tmp/pk/PityKernelManager.apk /sdcard/PityKernelManager.apk 2>/dev/null
+  unzip -o "$ZIPFILE" KernelSU-Next-manager.apk -d /tmp/pk >/dev/null 2>&1
+  [ -s /tmp/pk/KernelSU-Next-manager.apk ] && cp -f /tmp/pk/KernelSU-Next-manager.apk /sdcard/KernelSU-Next-manager.apk 2>/dev/null
+  ui_print "APK -> /sdcard/PityKernelManager.apk (version 1.1.0)"
+  if [ -d /data/adb/service.d ]; then
+    cat > /data/adb/service.d/99pitymanager-install.sh <<'INSTALL'
+#!/system/bin/sh
+# Instala PityKernel Manager y KernelSU-Next una sola vez tras el primer arranque
+sleep 5
+if [ -f /sdcard/PityKernelManager.apk ] && ! pm list packages 2>/dev/null | grep -q com.pitykernel.manager; then
+  pm install -r /sdcard/PityKernelManager.apk
+fi
+if [ -f /sdcard/KernelSU-Next-manager.apk ] && ! pm list packages 2>/dev/null | grep -q com.rifsxd.ksunext; then
+  pm install -r /sdcard/KernelSU-Next-manager.apk
+fi
+rm -f /data/adb/service.d/99pitymanager-install.sh
+INSTALL
+    chmod 755 /data/adb/service.d/99pitymanager-install.sh
+    ui_print "Instalador del Manager preparado en service.d"
+  else
+    ui_print "Instala a mano: pm install -r /sdcard/PityKernelManager.apk"
+  fi
+fi
+
+ui_print "PityKernel v1.1 por pipecitooficial instalado. Reinicia el sistema."
 exit 0
