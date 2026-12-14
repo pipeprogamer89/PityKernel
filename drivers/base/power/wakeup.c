@@ -27,7 +27,18 @@
 #include <linux/proc_fs.h>
 #endif
 
+#include <linux/string.h>
 #include "power.h"
+
+#ifdef CONFIG_BOEFFLA_WL_BLOCKER
+#include "boeffla_wl_blocker.h"
+
+char list_wl_search[LENGTH_LIST_WL_SEARCH] = {0};
+bool wl_blocker_active;
+bool wl_blocker_debug;
+
+static void wakeup_source_deactivate(struct wakeup_source *ws);
+#endif
 
 #ifndef CONFIG_SUSPEND
 suspend_state_t pm_suspend_target_state;
@@ -606,8 +617,48 @@ static void wakeup_source_activate(struct wakeup_source *ws)
  * @ws: Wakeup source to report the event for.
  * @hard: If set, abort suspends in progress and wake up from suspend-to-idle.
  */
+#ifdef CONFIG_BOEFFLA_WL_BLOCKER
+/* Return true if @ws is on the blocker list (and must be ignored). */
+static bool check_for_block(struct wakeup_source *ws)
+{
+	char wakelock_name[52] = {0};
+	int length;
+
+	if (wl_blocker_debug)
+		pr_info("Boeffla WL blocker: %s requested\n", ws->name);
+
+	if (!wl_blocker_active)
+		return false;
+
+	if (!ws)
+		return false;
+
+	length = strlen(ws->name);
+	if (length > 50 || length < 1)
+		return false;
+
+	snprintf(wakelock_name, sizeof(wakelock_name), ";%s;", ws->name);
+	if (!strstr(list_wl_search, wakelock_name))
+		return false;
+
+	if (wl_blocker_debug)
+		pr_info("Boeffla WL blocker: %s blocked\n", ws->name);
+
+	if (ws->active) {
+		wakeup_source_deactivate(ws);
+		if (wl_blocker_debug)
+			pr_info("Boeffla WL blocker: %s killed\n", ws->name);
+	}
+
+	return true;
+}
+#endif
+
 static void wakeup_source_report_event(struct wakeup_source *ws, bool hard)
 {
+#ifdef CONFIG_BOEFFLA_WL_BLOCKER
+	if (!check_for_block(ws)) {
+#endif
 	ws->event_count++;
 	/* This is racy, but the counter is approximate anyway. */
 	if (events_check_enabled)
@@ -618,6 +669,9 @@ static void wakeup_source_report_event(struct wakeup_source *ws, bool hard)
 
 	if (hard)
 		pm_system_wakeup();
+#ifdef CONFIG_BOEFFLA_WL_BLOCKER
+	}
+#endif
 }
 
 /**

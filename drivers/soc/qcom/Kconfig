@@ -1107,3 +1107,12 @@ config RENAME_BLOCK_DEVICE
 
 source "drivers/soc/qcom/wcnss/Kconfig"
 source "drivers/soc/qcom/lge/Kconfig"
+
+config TRICLUSTER
+	bool "Tri-cluster CPU API"
+	default y
+	help
+	  Exposes the LITTLE / big / Prime cpumasks under
+	  /sys/kernel/tricluster and can pin critical IRQ threads and
+	  renderer/binder kthreads to the fast clusters.
+
