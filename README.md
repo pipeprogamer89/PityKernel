@@ -1,0 +1,227 @@
+# PityKernel
+
+Custom **Linux 4.14.355-openela** kernel for the **LG V50 ThinQ (`flashlmdd`)**
+running **LineageOS 22.2**, plus **PityKernel Manager**, a small companion app to
+tune it from the device.
+
+Built on top of [LineageOS/android_kernel_lge_sm8150](https://github.com/LineageOS/android_kernel_lge_sm8150)
+(branch `lineage-22.2`) with memory, display, GPU and security changes aimed at
+daily use on the Snapdragon 855.
+
+```
+uname -r  ->  4.14.355-openela-PityKernel+
+```
+
+| | |
+|---|---|
+| **Device** | LG V50 ThinQ — `flashlmdd` (SM8150 / Snapdragon 855) |
+| **ROM** | LineageOS 22.2 (Android 15) |
+| **Kernel** | 4.14.355 + OpenELA patches |
+| **Base** | LineageOS `android_kernel_lge_sm8150`, branch `lineage-22.2`, commit `d4f335e` |
+| **App** | `com.pitykernel.manager` (GPL-3.0) |
+
+---
+
+## Download
+
+Grab the flashable zip from the [**Releases**](../../releases) page:
+
+- `PityKernel-4.14.355-openela-PityKernel+-flashlmdd.zip` — raw `boot.img` + tuning script + Manager APK
+- `PityKernelManager.apk` — the companion app
+- `SHA256SUMS.txt` — checksums
+
+The zip is meant for a custom recovery (TWRP). It writes the **active `boot` slot**
+and backs up the current one to `/sdcard/boot_backup-pity-<timestamp>.img` before
+touching anything. It does **not** modify `dtbo`, `super`, `data` or `metadata`.
+
+### Flash
+
+```bash
+# backup first (TWRP or adb root)
+SLOT=$(getprop ro.boot.slot_suffix)
+dd if=/dev/block/bootdevice/by-name/boot$SLOT of=/sdcard/boot_backup.img
+```
+
+1. Reboot to TWRP → **Install** → select the zip → swipe to flash.
+2. Reboot to system.
+3. Verify:
+
+```bash
+adb shell 'uname -r'          # 4.14.355-openela-PityKernel+
+adb shell 'ls /sys/class/kcal'
+```
+
+To roll back, flash `boot_backup.img` to the `boot` partition from TWRP
+(**Install Image**), or restore the stock boot image of your ROM.
+
+---
+
+## Features
+
+### Display — KCAL
+
+A new SDE driver (`drivers/gpu/drm/msm/sde/sde_kcal.c`) programs the DSPP PCC
+block with an S3.15 3×3 matrix (RGB gains + BT.601 saturation + contrast/value).
+Two interfaces are exposed:
+
+```
+/sys/class/kcal/                     native, extended range
+  red green blue   0..2047   (256 = neutral)
+  sat              0..511    (255 = neutral)   alias: saturation
+  val              0..511    (255 = neutral)   alias: value
+  con              0..511    (255 = neutral)   alias: contrast
+
+/sys/devices/platform/kcal_ctrl.0/   classic layout probed by FKM / Kernel Adiutor
+  kcal  kcal_sat  kcal_val  kcal_cont  kcal_min  kcal_enable
+```
+
+```bash
+echo 300 > /sys/class/kcal/red        # warmer
+echo 220 > /sys/class/kcal/sat        # less saturated
+echo 256 > /sys/class/kcal/red
+echo 255 > /sys/class/kcal/sat        # reset
+```
+
+The matrix is only written when at least one value differs from neutral, so the
+hardware stays untouched by default.
+
+### GPU — Adreno 640
+
+- **v2 boards** (`sm8150-v2.dtsi`): `gpu-pwrlevels-0` level 0 goes from 585 to
+  **675 MHz**. The OPP already existed in `gpu_opp_table_v2`; the number of levels
+  is kept at 6 so the GMU/AOP indices stay aligned.
+- **v1 boards** (`sm8150-gpu.dtsi`): adds the `opp-675000000 @ TURBO_L1` entry and
+  moves level 0 from 600 to 675 MHz.
+- **CA jump**: `qcom,enable-ca-jump`, `qcom,ca-target-pwrlevel = <1>`,
+  `qcom,ca-busy-penalty = <12000>` — with a busy render context the GPU jumps
+  straight to the high level instead of ramping up one step at a time.
+
+750 MHz does not exist on SM8150: KGSL sends an index to the GMU, the GMU votes
+`gfx.lvl` over RPMh, and the GPU PLL is owned by the AOP. 675 MHz is the
+documented ceiling of the Adreno 640 and the value already present in this tree.
+
+### Memory — zram
+
+- `CONFIG_CRYPTO_LZ4HC=y` and `CONFIG_CRYPTO_ZSTD=y`, so `lz4hc` and `zstd` are
+  available to zram (`lz4` stays the kernel default).
+- PSI enabled, `zram` writeback disabled.
+- Tuning script sets `vm.swappiness=100`, `vm.watermark_scale_factor=200`,
+  `vm.page-cluster=0` and extends `schedutil` `down_rate_limit_us` to 30 ms
+  (the fast ramp-up set by perfd is left alone).
+
+### Config / hardening
+
+Debug and profiling overhead removed for production use:
+
+```
+DEBUG_INFO  PAGE_OWNER  SCHEDSTATS  IOMMU_DEBUG*  IOMMU_TESTS  LKDTM  IPC_LOGGING
+```
+
+while keeping `SLAB_FREELIST_HARDENED/RANDOM`, `FORTIFY_SOURCE`,
+`HARDENED_USERCOPY`, `ARM64_SW_TTBR0_PAN`, `RANDOMIZE_BASE`, `MODULE_SIG_FORCE`,
+`STATIC_USERMODEHELPER`, `PANIC_ON_OOPS` and adding `BUG_ON_DATA_CORRUPTION`.
+`CONFIG_DEBUG_FS` is kept.
+
+### PityKernel Manager
+
+The app bundled in the zip (`manager/` in this repo) exposes KCAL, schedutil
+per-cluster limits, Adreno governor and frequency limits, zram algorithm/swap,
+thermal zones and three presets (*Battery saver*, *Daily smooth*, *Game 675 MHz*).
+It only enables writes when `uname -r` contains `PityKernel`, and needs root
+(Magisk/KernelSU) for changes.
+
+---
+
+## Build from source
+
+### Requirements
+
+- AArch64 cross toolchain and **Clang** (the tree is built with Clang + LLD + LLVM IAS)
+- `dtc` with **device-tree overlay/plugin** support (the in-tree `dtc` lacks it)
+- Python 3, `zip`, standard kernel build dependencies
+- ~10 GB free space
+
+### Kernel
+
+```bash
+export ARCH=arm64
+export CROSS_COMPILE=aarch64-linux-gnu-
+export CC=clang
+export CLANG_TRIPLE=aarch64-linux-gnu-
+export LLVM_IAS=1
+
+make O=out ARCH=arm64 vendor/lineageos_flash_defconfig
+
+make -j"$(nproc)" O=out ARCH=arm64 \
+  CC=clang LLVM_IAS=1 CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- \
+  AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip LD=ld.lld \
+  Image.gz
+
+# LGE overlays need an external dtc with plugin support
+make -j"$(nproc)" O=out ARCH=arm64 \
+  CC=clang LLVM_IAS=1 CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- \
+  AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip LD=ld.lld \
+  DTC=/usr/bin/dtc dtbs
+```
+
+Outputs: `out/arch/arm64/boot/Image.gz`, `out/arch/arm64/boot/dts/qcom/*.dtb`.
+
+> **Note on newer Clang:** Clang 21+ turns some legacy warnings into errors. The
+> tree already carries the small environment patches used for the release build:
+> `scripts/mkcompile_h`, `scripts/sign-file.c`, `scripts/extract-cert.c`,
+> `Makefile` (`-Wno-default-const-init-var-unsafe`), plus `CFLAGS_*.o` in
+> `techpack/audio/asoc/codecs/Kbuild` and `drivers/staging/qcacld-3.0/Kbuild`.
+
+### Packing a flashable zip
+
+`packaging/` contains the on-device installer and tuning script used by the
+release. See [`packaging/README.md`](packaging/README.md) for the zip layout and
+the important `os_version` / `os_patch_level` detail (getting it wrong breaks
+`/data` decryption with `init_user0_failed`).
+
+### App
+
+See [`manager/README.md`](manager/README.md). It builds with the Android SDK only:
+
+```bash
+cd manager
+ANDROID_HOME="$HOME/Android/Sdk" ./build.sh
+```
+
+---
+
+## Repository layout
+
+```
+arch/ drivers/ fs/ kernel/ mm/ net/ ...   kernel source (GPL-2.0)
+manager/                                  PityKernel Manager app (GPL-3.0)
+packaging/                                zip installer, tuning and build scripts
+docs/                                     technical notes
+README.md
+COPYING                                   GPL-2.0 (kernel)
+```
+
+## Known limits
+
+- **65 Hz panel mode is not a real refresh change.** `exp-panel65` only changes the
+  host pacing of a command-mode DSC panel; the panel refreshes from its own
+  oscillator and tearing is possible.
+- **`MODULE_SIG_FORCE=y`**: `.ko` files signed with another key will not load. On
+  `flashlmdd` touch, panel, Wi-Fi and most drivers are built-in, so no functional
+  loss is expected.
+- GPU overclocking beyond 675 MHz is not possible from the kernel (AOP owns the PLL).
+
+## Credits
+
+- [LineageOS](https://github.com/LineageOS) — `android_kernel_lge_sm8150` base
+- [OpenELA](https://www.openela.org/) — 4.14 stable patches
+- LG / Qualcomm — original SM8150 sources and firmware interfaces
+- KCAL interface layout compatible with franciscofranco's KCAL and FKM probes
+
+## License
+
+- Kernel: **GPL-2.0** — see [`COPYING`](COPYING).
+- PityKernel Manager: **GPL-3.0** — see [`manager/LICENSE`](manager/LICENSE).
+
+This project is not affiliated with LG, Qualcomm or LineageOS. Flashing custom
+software is at your own risk.

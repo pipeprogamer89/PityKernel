@@ -3412,3 +3412,6 @@ OBJS_DIRS := $(dir $(OBJS)) \
 CLEAN_DIRS := $(addsuffix *.o,$(sort $(OBJS_DIRS))) \
 	      $(addsuffix .*.o.cmd,$(sort $(OBJS_DIRS)))
 clean-files := $(CLEAN_DIRS)
+
+# PityKernel: clang >= 20 promueve este warning a error por defecto
+CFLAGS_ce_main.o += -Wno-implicit-enum-enum-cast

@@ -1,0 +1,66 @@
+#!/sbin/sh
+# PityKernel 4.14.355-PityKernel - LG V50 (flashlmdd)
+# Escribe la particion boot activa con el header intacto (os_version incluido,
+# que es lo que mantiene resuelto init_user0_failed) y opcionalmente instala
+# el script de tuning en Magisk.
+
+OUTFD=$2
+ZIPFILE="$3"
+
+ui_print() {
+  while [ "$1" ]; do
+    echo "ui_print $1
+ui_print" >> /proc/self/fd/$OUTFD;
+    shift;
+  done;
+}
+
+SLOT=$(getprop ro.boot.slot_suffix 2>/dev/null)
+[ "$SLOT" ] || SLOT=$(grep -o 'androidboot.slot_suffix=[^ ]*' /proc/cmdline 2>/dev/null | cut -d= -f2)
+[ "$SLOT" ] || SLOT=""
+
+BLK=""
+for p in /dev/block/bootdevice/by-name/boot$SLOT /dev/block/by-name/boot$SLOT /dev/block/bootdevice/by-name/boot; do
+  if [ -e "$p" ]; then BLK="$p"; break; fi
+done
+if [ -z "$BLK" ]; then ui_print "ERROR: no encuentro la particion boot$SLOT"; exit 1; fi
+ui_print "Particion destino: $BLK"
+
+TS=$(date +%Y%m%d-%H%M%S 2>/dev/null)
+[ "$TS" ] || TS=manual
+BK="/sdcard/boot_backup-pity-$TS.img"
+ui_print "Backup -> $BK"
+dd if="$BLK" of="$BK" bs=4096 2>&1 | while read -r l; do ui_print "$l"; done
+if [ ! -s "$BK" ]; then ui_print "ERROR: el backup fallo. Abortando."; exit 1; fi
+
+rm -rf /tmp/pk
+mkdir -p /tmp/pk
+unzip -o "$ZIPFILE" boot.img -d /tmp/pk >/dev/null 2>&1
+if [ ! -s /tmp/pk/boot.img ]; then ui_print "ERROR: no pude extraer boot.img"; exit 1; fi
+
+OSV=$(dd if=/tmp/pk/boot.img bs=1 skip=44 count=4 2>/dev/null | od -An -tx1 | tr -d ' \n')
+ui_print "os_version = $OSV"
+if [ "$OSV" != "a601001e" ]; then
+  ui_print "AVISO: os_version no es 15.0.0/2026-06 (a601001e)."
+  ui_print "       Con otro valor puede volver init_user0_failed."
+fi
+
+ui_print "Escribiendo kernel..."
+dd if=/tmp/pk/boot.img of="$BLK" bs=4096 conv=fsync 2>&1 | while read -r l; do ui_print "$l"; done
+sync
+
+unzip -o "$ZIPFILE" 99pitykernel.sh -d /tmp/pk >/dev/null 2>&1
+if [ -s /tmp/pk/99pitykernel.sh ]; then
+  cp -f /tmp/pk/99pitykernel.sh /sdcard/99pitykernel.sh 2>/dev/null
+  if [ -d /data/adb/service.d ]; then
+    cp -f /tmp/pk/99pitykernel.sh /data/adb/service.d/99pitykernel.sh
+    chmod 755 /data/adb/service.d/99pitykernel.sh
+    ui_print "Tuning instalado en /data/adb/service.d/99pitykernel.sh"
+  else
+    ui_print "Magisk sin service.d (o /data sin montar):"
+    ui_print "  copia manual -> /data/adb/service.d/99pitykernel.sh (chmod 755)"
+  fi
+fi
+
+ui_print "PityKernel instalado. Reinicia el sistema."
+exit 0
