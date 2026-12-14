@@ -30,29 +30,37 @@ Grab the flashable zip from the [**Releases**](../../releases) page:
 - `PityKernelManager.apk` — the companion app
 - `SHA256SUMS.txt` — checksums
 
-The zip is meant for a custom recovery (TWRP). It writes the **active `boot` slot**
+The zip is meant for the **LineageOS recovery**. It writes the **active `boot` slot**
 and backs up the current one to `/sdcard/boot_backup-pity-<timestamp>.img` before
 touching anything. It does **not** modify `dtbo`, `super`, `data` or `metadata`.
 
 ### Flash
 
-```bash
-# backup first (TWRP or adb root)
-SLOT=$(getprop ro.boot.slot_suffix)
-dd if=/dev/block/bootdevice/by-name/boot$SLOT of=/sdcard/boot_backup.img
-```
+Only tested on **LineageOS 22.2**. Flash from the **LineageOS recovery** included
+with the ROM, either via **ADB sideload** or from the **sdcard/internal storage**
+in the recovery.
 
-1. Reboot to TWRP → **Install** → select the zip → swipe to flash.
-2. Reboot to system.
-3. Verify:
+1. Reboot to **LineageOS recovery**.
+2. Flash the zip:
+   - **ADB sideload**: choose **Apply update → Apply from ADB**, then run:
+
+     ```bash
+     adb sideload PityKernel-4.14.355-openela-PityKernel+-flashlmdd.zip
+     ```
+
+   - **From sdcard**: choose **Apply update → Apply from internal storage/sdcard**
+     and select the zip.
+3. Reboot to system.
+4. Verify:
 
 ```bash
 adb shell 'uname -r'          # 4.14.355-openela-PityKernel+
 adb shell 'ls /sys/class/kcal'
 ```
 
-To roll back, flash `boot_backup.img` to the `boot` partition from TWRP
-(**Install Image**), or restore the stock boot image of your ROM.
+To roll back, restore the backup boot image written by the installer
+(`/sdcard/boot_backup-pity-<timestamp>.img`) to the `boot` partition, or restore
+the stock boot image of your ROM using fastboot or your usual method.
 
 ---
 
@@ -203,9 +211,6 @@ COPYING                                   GPL-2.0 (kernel)
 
 ## Known limits
 
-- **65 Hz panel mode is not a real refresh change.** `exp-panel65` only changes the
-  host pacing of a command-mode DSC panel; the panel refreshes from its own
-  oscillator and tearing is possible.
 - **`MODULE_SIG_FORCE=y`**: `.ko` files signed with another key will not load. On
   `flashlmdd` touch, panel, Wi-Fi and most drivers are built-in, so no functional
   loss is expected.
