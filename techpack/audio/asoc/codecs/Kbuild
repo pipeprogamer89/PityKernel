@@ -259,3 +259,6 @@ es9218_dlkm-y := $(ES9218_OBJS)
 
 obj-$(CONFIG_SND_SOC_MSM_HDMI_CODEC_RX) += hdmi_dlkm.o
 hdmi_dlkm-y := $(HDMICODEC_OBJS)
+
+# PityKernel: clang >= 20 promueve este warning a error por defecto
+CFLAGS_wcd_cpe_services.o += -Wno-implicit-enum-enum-cast

@@ -32,6 +32,12 @@
 	gpu_opp_table: gpu-opp-table {
 		compatible = "operating-points-v2";
 
+		/* PityKernel: 675 MHz default max (documented Adreno 640 ceiling) */
+		opp-675000000 {
+			opp-hz = /bits/ 64 <675000000>;
+			opp-microvolt = <RPMH_REGULATOR_LEVEL_TURBO_L1>;
+		};
+
 		opp-600000000 {
 			opp-hz = /bits/ 64 <600000000>;
 			opp-microvolt = <RPMH_REGULATOR_LEVEL_TURBO>;
@@ -84,6 +90,16 @@
 
 		qcom,idle-timeout = <80>; //msecs
 		qcom,no-nap;
+
+		/*
+		 * PityKernel: context aware boosting. While a rendering
+		 * context is busy the GPU jumps straight to the target level
+		 * instead of ramping one step at a time, which removes most of
+		 * the UI jank without pinning the GPU high when idle.
+		 */
+		qcom,enable-ca-jump;
+		qcom,ca-target-pwrlevel = <1>;
+		qcom,ca-busy-penalty = <12000>;
 
 		qcom,highest-bank-bit = <15>;
 
@@ -216,7 +232,7 @@
 
 			qcom,gpu-pwrlevel@0 {
 				reg = <0>;
-				qcom,gpu-freq = <600000000>;
+				qcom,gpu-freq = <675000000>;
 				qcom,bus-freq = <12>;
 				qcom,bus-min = <10>;
 				qcom,bus-max = <12>;

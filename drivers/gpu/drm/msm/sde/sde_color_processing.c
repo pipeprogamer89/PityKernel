@@ -24,6 +24,7 @@
 #include "sde_ad4.h"
 #include "sde_hw_interrupts.h"
 #include "sde_core_irq.h"
+#include "sde_kcal.h"
 #include "dsi_panel.h"
 
 struct sde_cp_node {
@@ -895,16 +896,15 @@ void sde_cp_crtc_apply_properties(struct drm_crtc *crtc)
 	 * dspp flush.
 	 **/
 	if (list_empty(&sde_crtc->dirty_list) &&
-		list_empty(&sde_crtc->ad_dirty)) {
-		if (list_empty(&sde_crtc->ad_active)) {
-			DRM_DEBUG_DRIVER("Dirty list is empty\n");
-			goto exit;
-		}
-		set_dspp_flush = true;
+		list_empty(&sde_crtc->ad_dirty) &&
+		list_empty(&sde_crtc->ad_active) && !sde_kcal_active()) {
+		DRM_DEBUG_DRIVER("Dirty list is empty\n");
+		goto exit;
 	}
 
 	if (!list_empty(&sde_crtc->ad_active)) {
 		sde_cp_ad_set_prop(sde_crtc, AD_IPC_RESET);
+		set_dspp_flush = true;
 	}
 
 	list_for_each_entry_safe(prop_node, n, &sde_crtc->dirty_list,
@@ -922,6 +922,10 @@ void sde_cp_crtc_apply_properties(struct drm_crtc *crtc)
 		set_dspp_flush = true;
 		sde_cp_crtc_setfeature(prop_node, sde_crtc);
 	}
+
+	/* KCAL is applied last so it owns the PCC block when enabled */
+	if (sde_kcal_apply(sde_crtc))
+		set_dspp_flush = true;
 
 	for (i = 0; i < num_mixers; i++) {
 		ctl = sde_crtc->mixers[i].hw_ctl;
