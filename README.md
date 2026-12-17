@@ -37,9 +37,9 @@ uname -r  ->  4.14.355-openela-PityKernel+
 
 Grab the flashable zip from the [**Releases**](../../releases) page:
 
-- `PityKernel-4.14.355-openela-PityKernel+-flashlmdd-v1.1.zip` — raw `boot.img` + tuning script + both APKs
-- `PityKernelManager.apk` — the companion app (1.1.0)
-- `KernelSU-Next-manager.apk` — KernelSU-Next manager (v3.4.2) required for root
+- `PityKernel-4.14.355-openela-PityKernel+-flashlmdd-v1.2.zip` — raw `boot.img` (ramdisk stock limpio) + tuning script + both APKs
+- `PityKernelManager.apk` — the companion app (1.2.0)
+- `KernelSU-Next-manager.apk` — KernelSU-Next manager (v3.4.2-405, UAPI 6) required for root
 - `SHA256SUMS.txt` — checksums
 
 The zip is meant for the **LineageOS recovery**. It writes the **active `boot` slot**
@@ -57,7 +57,7 @@ in the recovery.
    - **ADB sideload**: choose **Apply update → Apply from ADB**, then run:
 
      ```bash
-     adb sideload PityKernel-4.14.355-openela-PityKernel+-flashlmdd.zip
+     adb sideload PityKernel-4.14.355-openela-PityKernel+-flashlmdd-v1.2.zip
      ```
 
    - **From sdcard**: choose **Apply update → Apply from internal storage/sdcard**
@@ -70,9 +70,22 @@ adb shell 'uname -r'          # 4.14.355-openela-PityKernel+
 adb shell 'ls /sys/class/kcal'
 ```
 
-The zip also copies `KernelSU-Next-manager.apk` and `PityKernelManager.apk` to
-`/sdcard` and installs both on the first boot. Open **KernelSU-Next** and tap
-**Install** so it downloads `ksud`; `su` becomes available after that.
+The zip also copies `KernelSU-Next-manager.apk` (v3.4.2-405, UAPI 6) and
+`PityKernelManager.apk` (1.2.0) to `/sdcard` and `/data/local/tmp`, installs
+both on the first boot, and installs the matching `ksud` UAPI 6 into
+`/data/adb/ksud`. This kernel uses KernelSU-Next UAPI 6: **do not update the
+manager/ksud to UAPI 7** or modules/Zygisk will stop starting. Open
+**KernelSU-Next** and grant root; `su` becomes available after that.
+
+> **Kitsune Mask / Magisk conflict:** the `boot.img` in this zip has a clean
+> LineageOS ramdisk (`/init -> /system/bin/init`, no `.backup/` or `overlay.d/`).
+> Do not reuse a Kitsune/Magisk-patched `boot.img` as template. If Kitsune is
+> still in `/data/adb`, remove only its leftovers (`/data/adb/magisk`,
+> `/data/adb/magisk.db`, `/data/adb/.magisk`, ...) without touching
+> `/data/adb/ksu`, `/data/adb/modules` or `/data/adb/pitymanager`;
+> `99pitykernel.sh` also performs this cleanup on boot. See
+> [`docs/KITSUNE_MIGRATION.md`](docs/KITSUNE_MIGRATION.md) for the full cleanup,
+> flashing and verification steps.
 
 To roll back, restore the backup boot image written by the installer
 (`/sdcard/boot_backup-pity-<timestamp>.img`) to the `boot` partition, or restore
@@ -80,7 +93,29 @@ the stock boot image of your ROM using fastboot or your usual method.
 
 ---
 
-## What's new in v1.1
+## What's new in v1.2
+
+- **Simple LMK**: reclaim threshold `pressure >= 95` (instead of only `100`),
+  `needs_reclaim` cleared before `scan_and_kill()`, `MINFREE=384` MiB and a
+  race-free 5 s delayed-work fallback that requests reclaim when
+  `si_mem_available() < 100` MiB or a request is still pending.
+- **VM / zram single source**: `vm.swappiness=100`,
+  `vm.watermark_scale_factor=100` (Manager slider max 150),
+  `vm.page-cluster=2`. Old `/data/adb/pitymanager/preset.sh` values are
+  migrated/clamped at boot by `99pitymanager.sh`.
+- **Docs / diagnostics**: PSI is disabled (`# CONFIG_PSI is not set`), so the
+  Manager no longer probes `/proc/pressure/memory`. Vendor HAL issues
+  (Bluetooth VINTF, fingerprint `Session::Session`, camera provider 2.4) and
+  pstore/ramoops DT reservation are tracked separately in
+  [`docs/VENDOR_HAL_DIAGNOSTICS.md`](docs/VENDOR_HAL_DIAGNOSTICS.md).
+- **Clean ramdisk**: `mkboot.sh` strips Kitsune/Magisk from the template
+  ramdisk (restores `.backup/init`, removes `.backup/` + `overlay.d/`) and
+  fails the build if any Magisk/Kitsune marker remains.
+- **Packaging fixes**: no stray `boot_pity.img` inside the zip, both APKs
+  bundled; `99pitykernel.sh` removes residual Magisk/Kitsune files under
+  `/data/adb` without touching KernelSU, modules or the Manager data.
+
+For reference, PityKernel v1.1 introduced:
 
 | Feature | Control | Default |
 |---|---|---|
@@ -98,9 +133,9 @@ Notes:
 
 - **KernelSU-Next** uses manual hooks on 4.14 non-GKI (`fs/exec.c`, `fs/open.c`,
   `fs/stat.c`, `fs/read_write.c`, `drivers/input/input.c`, `kernel/reboot.c`,
-  `kernel/sys.c`). Install the bundled manager (v3.4.2, signature
-  `79e590…`) and tap **Install** so it downloads `ksud`; `su` starts responding
-  after that.
+  `kernel/sys.c`). Use the bundled manager (v3.4.2-405, UAPI 6, signature
+  `79e590…`) with the bundled `ksud` UAPI 6; `su` starts responding after that.
+  Do not switch to a UAPI 7 manager/ksud.
 - **Simple LMK** replaces the old lowmemorykiller, so the defconfig disables
   `ANDROID_LOW_MEMORY_KILLER`, `MEMCG` and `PSI`.
 - **Dynamic Fsync** starts at `0`, so `fsync()` keeps blocking and a power loss
@@ -156,9 +191,9 @@ documented ceiling of the Adreno 640 and the value already present in this tree.
 
 - `CONFIG_CRYPTO_LZ4HC=y` and `CONFIG_CRYPTO_ZSTD=y`, so `lz4hc` and `zstd` are
   available to zram (`lz4` stays the kernel default).
-- PSI enabled, `zram` writeback disabled.
-- Tuning script sets `vm.swappiness=100`, `vm.watermark_scale_factor=200`,
-  `vm.page-cluster=0` and extends `schedutil` `down_rate_limit_us` to 30 ms
+- PSI disabled (`# CONFIG_PSI is not set`), `zram` writeback disabled.
+- Tuning script sets `vm.swappiness=100`, `vm.watermark_scale_factor=100`,
+  `vm.page-cluster=2` and extends `schedutil` `down_rate_limit_us` to 30 ms
   (the fast ramp-up set by perfd is left alone).
 
 ### Config / hardening
@@ -176,7 +211,7 @@ while keeping `SLAB_FREELIST_HARDENED/RANDOM`, `FORTIFY_SOURCE`,
 
 ### PityKernel Manager
 
-The app bundled in the zip (`manager/` in this repo, v1.1.0) exposes KCAL,
+The app bundled in the zip (`manager/` in this repo, v1.2.0) exposes KCAL,
 schedutil per-cluster limits, Adreno governor and frequency limits, zram
 algorithm/swap, thermal zones and three presets (*Battery saver*, *Daily smooth*,
 *Game 675 MHz*). The **System → PityKernel · extras** tab adds Adrenoboost, CPU
@@ -261,6 +296,10 @@ COPYING                                   GPL-2.0 (kernel)
   `flashlmdd` touch, panel, Wi-Fi and most drivers are built-in, so no functional
   loss is expected.
 - GPU overclocking beyond 675 MHz is not possible from the kernel (AOP owns the PLL).
+- **Vendor HALs and pstore/ramoops** (Bluetooth VINTF `IBluetoothHci/default`,
+  fingerprint `Session::Session`, `camera.provider@2.4`, DT reserved-memory
+  ramoops) are vendor/ROM integration issues, **not kernel bugs**. See
+  [`docs/VENDOR_HAL_DIAGNOSTICS.md`](docs/VENDOR_HAL_DIAGNOSTICS.md).
 
 ## Credits
 

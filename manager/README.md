@@ -24,16 +24,19 @@ to install on any device but will not touch stock kernels.
   (A55, A76 ×3, Prime).
 - **GPU (Adreno 640)** — governor and min/max from the 675/499/427/345/257 MHz table.
 - **ZRAM** — compression algorithm (`lzo`, `lz4`, `lz4hc`, `zstd`), swap restart,
-  `vm.swappiness` and `vm.watermark_scale_factor`.
+  `vm.swappiness` (100) and `vm.watermark_scale_factor` (default 100, slider
+  max 150). Presets use `vm.page-cluster=2`; old `preset.sh` values are
+  migrated/clamped at boot.
 - **Thermals** — per-zone readings (`cpu-*-usr`, `gpuss-0-usr`, PMIC, battery).
 - **Presets** — *Battery saver*, *Daily smooth* and *Game 675 MHz*, optionally
   re-applied 25 s after every boot.
-- **PityKernel extras** (`System → PityKernel · extras`, 1.1.0) — Adrenoboost,
+- **PityKernel extras** (`System → PityKernel · extras`) — Adrenoboost,
   CAF CPU boost, devfreq GPU boost, Wakelock Blocker, Dynamic Fsync and
   tri-cluster info.
 
-Root is required for writes (KernelSU-Next or Magisk). Read-only views work
-without root.
+Root is required for writes (KernelSU-Next). Read-only views work without root.
+PityKernel v1.2 / Manager 1.2.0 has PSI disabled in the kernel, so the status
+screen no longer checks `/proc/pressure/memory`.
 
 ## Build
 
