@@ -253,7 +253,7 @@ public class MainActivity extends Activity {
             h.post(() -> {
                 root = ok;
                 if (homeRoot != null) {
-                    homeRoot.setText(ok ? "Root: Magisk ✓" : "Root: no disponible (solo lectura)");
+                    homeRoot.setText(ok ? "Root: KernelSU-Next ✓" : "Root: no disponible (solo lectura)");
                     homeRoot.setTextColor(ok ? Ui.OK : Ui.DANGER);
                 }
                 if (!ok && loaded[0]) {
@@ -413,8 +413,7 @@ public class MainActivity extends Activity {
                 {"KGSL / Adreno 640", Kernel.GPU + "/max_clock_mhz"},
                 {"schedutil", Kernel.CPU_POLICIES[0] + "/scaling_governor"},
                 {"ZRAM", Kernel.ZRAM + "/comp_algorithm"},
-                {"Térmicas", Kernel.THERMAL},
-                {"PSI", Kernel.PRESSURE}
+                {"Térmicas", Kernel.THERMAL}
         };
         for (String[] it : items) {
             boolean ok = new java.io.File(it[1]).exists();
@@ -719,12 +718,14 @@ public class MainActivity extends Activity {
 
         col.addView(Ui.section(this, "Memoria y ZRAM"));
         LinearLayout mem = Ui.card(this);
-        swappinessRow = new SliderRow("Swappiness", 200, 100, p -> p + " %");
+        swappinessRow = new SliderRow("Swappiness",
+                Presets.SWAPPINESS_DEFAULT, Presets.SWAPPINESS_DEFAULT, p -> p + " %");
         swappinessRow.onCommit = p -> {
             if (root) Kernel.write(Kernel.SWAPPINESS, p);
         };
         mem.addView(swappinessRow.root);
-        watermarkRow = new SliderRow("Watermark scale factor", 500, 200, p -> String.valueOf(p));
+        watermarkRow = new SliderRow("Watermark scale factor",
+                Presets.WATERMARK_MAX, Presets.WATERMARK_DEFAULT, p -> String.valueOf(p));
         watermarkRow.onCommit = p -> {
             if (root) Kernel.write(Kernel.WATERMARK, p);
         };
@@ -750,7 +751,7 @@ public class MainActivity extends Activity {
         col.addView(mem);
 
         TextView hint = Ui.caption(this,
-                "PityKernel trae lz4/lz4hc/zstd y PSI. schedutil lo maneja perfd: "
+                "PityKernel trae lz4/lz4hc/zstd. schedutil lo maneja perfd: "
                         + "acá sólo se ajustan topes y el down_rate_limit.");
         hint.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
         col.addView(hint);
@@ -849,8 +850,10 @@ public class MainActivity extends Activity {
                 m.getOrDefault(Kernel.GPU + "/clock_mhz", "--").trim(),
                 m.getOrDefault(Kernel.GPU + "/gpu_busy_percentage", "--").trim(),
                 Kernel.fmtTemp(m.get(Kernel.GPU + "/temp"))));
-        swappinessRow.setProgress(Kernel.parseInt(m.get(Kernel.SWAPPINESS), 100));
-        watermarkRow.setProgress(Kernel.parseInt(m.get(Kernel.WATERMARK), 200));
+        swappinessRow.setProgress(Kernel.parseInt(m.get(Kernel.SWAPPINESS),
+                Presets.SWAPPINESS_DEFAULT));
+        watermarkRow.setProgress(Math.min(Presets.WATERMARK_MAX,
+                Kernel.parseInt(m.get(Kernel.WATERMARK), Presets.WATERMARK_DEFAULT)));
 
         String algos = m.getOrDefault(Kernel.ZRAM + "/comp_algorithm", "lz4");
         String[] list = algos.replace("[", "").replace("]", "").trim().split("\\s+");
@@ -1169,7 +1172,7 @@ public class MainActivity extends Activity {
         LinearLayout about = Ui.card(this);
         about.addView(Ui.title(this, "Acerca de"));
         TextView a = Ui.caption(this,
-                "PityKernel Manager 1.1 · por pipecitooficial · app propia basada en la arquitectura de "
+                "PityKernel Manager 1.2 · por pipecitooficial · app propia basada en la arquitectura de "
                         + "RvKernel-Manager (GPLv3). Adaptada a los nodos de PityKernel "
                         + "4.14.355-openela para LG V50 (flashlmdd). No modifica el kernel.");
         a.setPadding(0, Ui.dp(this, 6), 0, 0);
@@ -1363,8 +1366,8 @@ public class MainActivity extends Activity {
                             + "\nDispositivo: " + Build.DEVICE + " · " + Build.MODEL
                             + "\nAndroid: " + Build.VERSION.RELEASE
                             + " (API " + Build.VERSION.SDK_INT + ")"
-                            + "\nRoot: " + (root ? "Magisk ✓" : "no disponible")
-                            + "\nApp: 1.0.0 (pity)");
+                            + "\nRoot: " + (root ? "KernelSU-Next ✓" : "no disponible")
+                            + "\nApp: 1.2.0 (pity)");
                 }
                 for (Map.Entry<String, TextView> e : thermalRows.entrySet()) {
                     e.getValue().setText(Kernel.fmtTemp(t.get(e.getKey())));

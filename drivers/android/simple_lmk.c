@@ -15,6 +15,7 @@
 #include <linux/sched/mm.h>
 #include <linux/sort.h>
 #include <linux/vmpressure.h>
+#include <linux/workqueue.h>
 #include <uapi/linux/sched/types.h>
 
 /* The minimum number of pages to free per reclaim */
@@ -321,6 +322,39 @@ static void scan_and_kill(void)
 	write_unlock(&mm_free_lock);
 }
 
+/*
+ * Periodic fallback for the vmpressure notifier: if available memory falls
+ * below a critical threshold (or a reclaim request is still pending), wake
+ * the reclaim thread.  The delayed work re-arms itself every few seconds and
+ * never sleeps for long, so it cannot stall a workqueue.
+ */
+#define FALLBACK_POLL_MSEC	5000
+#define FALLBACK_CRITICAL_PAGES	((100 * SZ_1M) / PAGE_SIZE)
+
+static void simple_lmk_fallback_worker(struct work_struct *work);
+static DECLARE_DELAYED_WORK(simple_lmk_fallback_work,
+			    simple_lmk_fallback_worker);
+
+static void simple_lmk_request_reclaim(void)
+{
+	atomic_set(&needs_reclaim, 1);
+	/* Order the flag store before checking/waking the waitqueue. */
+	smp_mb__after_atomic();
+	wake_up(&oom_waitq);
+}
+
+static void simple_lmk_fallback_worker(struct work_struct *work)
+{
+	bool critical = si_mem_available() < (long)FALLBACK_CRITICAL_PAGES;
+	bool pending = atomic_read(&needs_reclaim) != 0;
+
+	if (critical || pending)
+		simple_lmk_request_reclaim();
+
+	schedule_delayed_work(&simple_lmk_fallback_work,
+			      msecs_to_jiffies(FALLBACK_POLL_MSEC));
+}
+
 static int simple_lmk_reclaim_thread(void *data)
 {
 	/* Use maximum RT priority */
@@ -329,8 +363,8 @@ static int simple_lmk_reclaim_thread(void *data)
 
 	while (1) {
 		wait_event_freezable(oom_waitq, atomic_read(&needs_reclaim));
-		scan_and_kill();
 		atomic_set(&needs_reclaim, 0);
+		scan_and_kill();
 	}
 
 	return 0;
@@ -464,12 +498,8 @@ void simple_lmk_mm_freed(struct mm_struct *mm)
 static int simple_lmk_vmpressure_cb(struct notifier_block *nb,
 				    unsigned long pressure, void *data)
 {
-	if (pressure == 100) {
-		atomic_set(&needs_reclaim, 1);
-		smp_mb__after_atomic();
-		if (waitqueue_active(&oom_waitq))
-			wake_up(&oom_waitq);
-	}
+	if (pressure >= 95)
+		simple_lmk_request_reclaim();
 
 	return NOTIFY_OK;
 }
@@ -493,6 +523,9 @@ static int simple_lmk_init_set(const char *val, const struct kernel_param *kp)
 				     "simple_lmkd");
 		BUG_ON(IS_ERR(thread));
 		BUG_ON(vmpressure_notifier_register(&vmpressure_notif));
+
+		schedule_delayed_work(&simple_lmk_fallback_work,
+				      msecs_to_jiffies(FALLBACK_POLL_MSEC));
 	}
 
 	return 0;
