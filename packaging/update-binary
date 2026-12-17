@@ -1,8 +1,8 @@
 #!/sbin/sh
-# PityKernel 4.14.355-PityKernel - LG V50 (flashlmdd)
-# Escribe la particion boot activa con el header intacto (os_version incluido,
-# que es lo que mantiene resuelto init_user0_failed) y opcionalmente instala
-# el script de tuning en Magisk.
+# PityKernel v1.2 - LG V50 (flashlmdd)
+# Escribe la particion boot activa con el header y ramdisk limpios (sin
+# Magisk/Kitsune, os_version intacto para evitar init_user0_failed), instala
+# ksud UAPI 6 para KernelSU-Next, el tuning en /data/adb/service.d y los APKs.
 
 OUTFD=$2
 ZIPFILE="$3"
@@ -31,6 +31,12 @@ TS=$(date +%Y%m%d-%H%M%S 2>/dev/null)
 BK="/sdcard/boot_backup-pity-$TS.img"
 ui_print "Backup -> $BK"
 dd if="$BLK" of="$BK" bs=4096 2>&1 | while read -r l; do ui_print "$l"; done
+if [ ! -s "$BK" ]; then
+  BK="/data/local/tmp/boot_backup-pity-$TS.img"
+  mkdir -p /data/local/tmp 2>/dev/null
+  ui_print "AVISO: /sdcard no escribible; Backup -> $BK"
+  dd if="$BLK" of="$BK" bs=4096 2>&1 | while read -r l; do ui_print "$l"; done
+fi
 if [ ! -s "$BK" ]; then ui_print "ERROR: el backup fallo. Abortando."; exit 1; fi
 
 rm -rf /tmp/pk
@@ -45,49 +51,137 @@ if [ "$OSV" != "a601001e" ]; then
   ui_print "       Con otro valor puede volver init_user0_failed."
 fi
 
-ui_print "Escribiendo kernel..."
+ui_print "Escribiendo boot limpio (sin Magisk/Kitsune)..."
 dd if=/tmp/pk/boot.img of="$BLK" bs=4096 conv=fsync 2>&1 | while read -r l; do ui_print "$l"; done
 sync
 
+if command -v sha256sum >/dev/null 2>&1; then
+  SIZE=$(wc -c < /tmp/pk/boot.img | tr -d ' ')
+  BLOCKS=$((SIZE / 4096))
+  SRC=$(sha256sum /tmp/pk/boot.img | cut -d' ' -f1)
+  DST=$(dd if="$BLK" bs=4096 count="$BLOCKS" 2>/dev/null | sha256sum | cut -d' ' -f1)
+  if [ "$SRC" != "$DST" ]; then
+    ui_print "ERROR: verificacion sha256 fallo ($SRC != $DST). NO reinicies; reflashea."
+    exit 1
+  fi
+  ui_print "Verificado sha256: $SRC"
+else
+  ui_print "AVISO: sin sha256sum; no se verifico la escritura."
+fi
+
+# Limpieza de restos de Kitsune/Magisk en /data/adb (si /data esta montado).
+# Nunca toca /data/adb/ksu, /data/adb/modules, /data/adb/pitymanager,
+# /data/adb/service.d ni /data/adb/post-fs-data.d.
+if [ -d /data/adb ]; then
+  for p in /data/adb/magisk /data/adb/.magisk /data/adb/magisk.img \
+           /data/adb/magisk.db /data/adb/magisk.db-journal /data/adb/magisk.db-wal \
+           /data/adb/magisk.db-shm /data/adb/magisk32 /data/adb/magisk64 \
+           /data/adb/magiskinit /data/adb/stub.apk; do
+    if [ -e "$p" ]; then
+      rm -rf "$p" 2>/dev/null && ui_print "Limpiado: $p"
+    fi
+  done
+  mkdir -p /data/adb/service.d 2>/dev/null
+fi
+
+# KernelSU Next: ksud UAPI 6 (el mismo que espera este kernel).
+unzip -o "$ZIPFILE" ksud -d /tmp/pk >/dev/null 2>&1
+if [ -s /tmp/pk/ksud ]; then
+  if [ -d /data/adb ]; then
+    cp -f /tmp/pk/ksud /data/adb/ksud
+    chmod 755 /data/adb/ksud
+    chown 0:0 /data/adb/ksud 2>/dev/null
+    chcon u:object_r:ksu_file:s0 /data/adb/ksud 2>/dev/null
+    ui_print "ksud UAPI 6 instalado en /data/adb/ksud"
+  else
+    mkdir -p /data/local/tmp 2>/dev/null
+    cp -f /tmp/pk/ksud /data/local/tmp/ksud 2>/dev/null
+    ui_print "AVISO: /data/adb no accesible; ksud copiado a /data/local/tmp/ksud"
+  fi
+fi
+
+# Tuning de PityKernel
 unzip -o "$ZIPFILE" 99pitykernel.sh -d /tmp/pk >/dev/null 2>&1
 if [ -s /tmp/pk/99pitykernel.sh ]; then
   cp -f /tmp/pk/99pitykernel.sh /sdcard/99pitykernel.sh 2>/dev/null
+  mkdir -p /data/local/tmp 2>/dev/null
+  cp -f /tmp/pk/99pitykernel.sh /data/local/tmp/99pitykernel.sh 2>/dev/null
   if [ -d /data/adb/service.d ]; then
     cp -f /tmp/pk/99pitykernel.sh /data/adb/service.d/99pitykernel.sh
     chmod 755 /data/adb/service.d/99pitykernel.sh
+    chown 0:0 /data/adb/service.d/99pitykernel.sh 2>/dev/null
     ui_print "Tuning instalado en /data/adb/service.d/99pitykernel.sh"
   else
-    ui_print "Magisk sin service.d (o /data sin montar):"
-    ui_print "  copia manual -> /data/adb/service.d/99pitykernel.sh (chmod 755)"
+    ui_print "AVISO: /data/adb/service.d no accesible; copia 99pitykernel.sh a mano."
   fi
 fi
 
-# PityKernel Manager (APK) por pipecitooficial
+# APKs: PityKernel Manager + KernelSU-Next UAPI 6
 unzip -o "$ZIPFILE" PityKernelManager.apk -d /tmp/pk >/dev/null 2>&1
+unzip -o "$ZIPFILE" KernelSU-Next-manager.apk -d /tmp/pk >/dev/null 2>&1
+mkdir -p /data/local/tmp 2>/dev/null
 if [ -s /tmp/pk/PityKernelManager.apk ]; then
   cp -f /tmp/pk/PityKernelManager.apk /sdcard/PityKernelManager.apk 2>/dev/null
-  unzip -o "$ZIPFILE" KernelSU-Next-manager.apk -d /tmp/pk >/dev/null 2>&1
-  [ -s /tmp/pk/KernelSU-Next-manager.apk ] && cp -f /tmp/pk/KernelSU-Next-manager.apk /sdcard/KernelSU-Next-manager.apk 2>/dev/null
-  ui_print "APK -> /sdcard/PityKernelManager.apk (version 1.1.0)"
-  if [ -d /data/adb/service.d ]; then
-    cat > /data/adb/service.d/99pitymanager-install.sh <<'INSTALL'
+  cp -f /tmp/pk/PityKernelManager.apk /data/local/tmp/PityKernelManager.apk 2>/dev/null
+fi
+if [ -s /tmp/pk/KernelSU-Next-manager.apk ]; then
+  cp -f /tmp/pk/KernelSU-Next-manager.apk /sdcard/KernelSU-Next-manager.apk 2>/dev/null
+  cp -f /tmp/pk/KernelSU-Next-manager.apk /data/local/tmp/KernelSU-Next-manager.apk 2>/dev/null
+fi
+ui_print "APK -> /sdcard/ y /data/local/tmp/ (KernelSU Next UAPI 6 + PityKernel Manager 1.2.0)"
+
+if [ -d /data/adb/service.d ]; then
+  cat > /data/adb/service.d/99pitymanager-install.sh <<'INSTALL'
 #!/system/bin/sh
-# Instala PityKernel Manager y KernelSU-Next una sola vez tras el primer arranque
-sleep 5
-if [ -f /sdcard/PityKernelManager.apk ] && ! pm list packages 2>/dev/null | grep -q com.pitykernel.manager; then
-  pm install -r /sdcard/PityKernelManager.apk
+# Instala/actualiza PityKernel Manager y KernelSU-Next UAPI 6 tras el arranque.
+LOG=/data/local/tmp/pitymanager-install.log
+exec >>"$LOG" 2>&1
+echo "== $(date) =="
+
+i=0
+while [ "$(getprop sys.boot_completed)" != "1" ] && [ "$i" -lt 120 ]; do
+  sleep 1
+  i=$((i+1))
+done
+j=0
+while [ "$(getprop sys.user.0.ce_available)" != "true" ] && [ "$j" -lt 180 ]; do
+  sleep 1
+  j=$((j+1))
+done
+sleep 3
+
+install_apk() {
+  NAME="$1"
+  for D in /sdcard /data/local/tmp; do
+    APK="$D/$NAME"
+    [ -s "$APK" ] || continue
+    echo "instalando $APK"
+    if pm install -r -d "$APK"; then
+      echo "OK $NAME"
+      return 0
+    fi
+  done
+  echo "FALLO $NAME"
+  return 1
+}
+
+OK=1
+install_apk PityKernelManager.apk || OK=0
+install_apk KernelSU-Next-manager.apk || OK=0
+if [ "$OK" = "1" ]; then
+  rm -f /data/adb/service.d/99pitymanager-install.sh
+  echo "listo; script eliminado"
+else
+  echo "quedan fallos; se reintentara en el proximo arranque"
 fi
-if [ -f /sdcard/KernelSU-Next-manager.apk ] && ! pm list packages 2>/dev/null | grep -q com.rifsxd.ksunext; then
-  pm install -r /sdcard/KernelSU-Next-manager.apk
-fi
-rm -f /data/adb/service.d/99pitymanager-install.sh
 INSTALL
-    chmod 755 /data/adb/service.d/99pitymanager-install.sh
-    ui_print "Instalador del Manager preparado en service.d"
-  else
-    ui_print "Instala a mano: pm install -r /sdcard/PityKernelManager.apk"
-  fi
+  chmod 755 /data/adb/service.d/99pitymanager-install.sh
+  chown 0:0 /data/adb/service.d/99pitymanager-install.sh 2>/dev/null
+  ui_print "Instalador de APKs preparado en service.d"
+else
+  ui_print "AVISO: sin /data/adb/service.d; instala los APK de /sdcard a mano:"
+  ui_print "  pm install -r /sdcard/KernelSU-Next-manager.apk"
 fi
 
-ui_print "PityKernel v1.1 por pipecitooficial instalado. Reinicia el sistema."
+ui_print "PityKernel v1.2 (KSU Next UAPI 6, ramdisk limpio) instalado. Reinicia."
 exit 0

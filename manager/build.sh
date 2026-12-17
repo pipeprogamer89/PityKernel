@@ -41,8 +41,8 @@ echo "== aapt2 link"
   --java "$OUT/gen" \
   --min-sdk-version 31 \
   --target-sdk-version 34 \
-  --version-code 2 \
-  --version-name 1.1.0 \
+  --version-code 3 \
+  --version-name 1.2.0 \
   "$OUT/res.zip"
 
 echo "== javac"

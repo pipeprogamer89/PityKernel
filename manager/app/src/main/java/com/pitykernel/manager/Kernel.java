@@ -32,7 +32,6 @@ public final class Kernel {
     public static final String WATERMARK = "/proc/sys/vm/watermark_scale_factor";
     public static final String PAGE_CLUSTER = "/proc/sys/vm/page-cluster";
     public static final String SWAPS = "/proc/swaps";
-    public static final String PRESSURE = "/proc/pressure/memory";
 
     public static final String THERMAL = "/sys/class/thermal";
 
