@@ -134,5 +134,11 @@ Android.bp
 # PityKernel build outputs / release artifacts
 #
 /out/
+/build/
+build/
 *.zip
 *.apk
+*.img
+!/firmware/**/*.img
+/packaging/ksud
+/packaging/boot*.img
