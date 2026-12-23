@@ -1,7 +1,7 @@
 # Diagnóstico de HALs de vendor y pstore/ramoops (no son bugs del kernel)
 
 Este documento separa los problemas de integración **vendor/ROM** observados en
-LG V50 (`flashlmdd`, LineageOS 22.2, Android 15) de los cambios de PityKernel.
+LG V50 (`flashlmdd`, LineageOS 23.2, Android 16) de los cambios de PityKernel.
 Ninguno de estos fallos se debe a `simple_lmk.c`, al tuning VM/zram ni al
 parcheo de GPU/KCAL del kernel.
 
@@ -18,7 +18,7 @@ Evidencia recogida del dispositivo (logs del `2026-12-16`):
 
 **Causa:** desalineación VINTF entre el manifiesto de interfaz del vendor
 (imagen `vendor` de LG/flashlmdd) y la matriz de compatibilidad esperada por
-el framework Android 15 / LineageOS 22.2. Falta la declaración
+el framework Android 16 / LineageOS 23.2. Falta la declaración
 `android.hardware.bluetooth.IBluetoothHci/default` en el VINTF del vendor (o
 el servicio legacy `vendor.bluetooth-1-0-qti` no expone la instancia HIDL/AIDL
 que pide el framework).
@@ -53,7 +53,7 @@ ROM (build de 2026-06-08), no el scheduler ni Simple LMK.
   nulo) durante `setTorchMode` del proveedor legacy `@2.4`.
 
 **Causa:** combinación del `camera.provider@2.4` legacy de Qualcomm/LG con el
-framework Android 15 y los streams de antorcha; es una caída dentro de las
+framework Android 16 y los streams de antorcha; es una caída dentro de las
 librerías propietarias de cámara del vendor (`camera.msmnile.so`,
 `com.qti.chi.override.so`).
 

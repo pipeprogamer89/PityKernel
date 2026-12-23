@@ -35,7 +35,7 @@ to install on any device but will not touch stock kernels.
   tri-cluster info.
 
 Root is required for writes (KernelSU-Next). Read-only views work without root.
-PityKernel v1.2 / Manager 1.2.0 has PSI disabled in the kernel, so the status
+PityKernel v1.3 / Manager 1.2.0 has PSI disabled in the kernel, so the status
 screen no longer checks `/proc/pressure/memory`.
 
 ## Build

@@ -31,7 +31,7 @@ done
 log "memoria: swappiness=100 watermark=100 page-cluster=2 zram=lz4"
 
 # ------------------------------------------------ limpieza Kitsune/Magisk ---
-# El boot.img de PityKernel v1.2 trae el ramdisk limpio (init de LineageOS).
+# El boot.img de PityKernel v1.3 trae el ramdisk limpio (init de LineageOS).
 # Aqui se eliminan solo los restos persistidos de Magisk/Kitsune en /data/adb.
 # NO tocar /data/adb/ksu, /data/adb/modules, /data/adb/pitymanager,
 # /data/adb/service.d ni /data/adb/post-fs-data.d (los comparten KernelSU y
@@ -64,7 +64,7 @@ for p in /sys/devices/system/cpu/cpufreq/policy*/schedutil; do
 done
 log "schedutil: down_rate_limit_us=30000 (up sin tocar: lo maneja perfd)"
 
-# ------------------------------------------------------ PityKernel v1.2 ------
+# ------------------------------------------------------ PityKernel v1.3 ------
 # Dynamic Fsync: APAGADO a propósito. Encendido acelera escrituras pero puede
 # perder datos si el equipo se apaga de golpe; se activa desde el Manager.
 [ -w /sys/kernel/dyn_fsync/dyn_fsync_active ] && echo 0 > /sys/kernel/dyn_fsync/dyn_fsync_active 2>/dev/null
@@ -80,4 +80,4 @@ if [ -w /sys/class/misc/boeffla_wakelock_blocker/wakelock_blocker ]; then
 	[ -n "$cur" ] || echo none > /sys/class/misc/boeffla_wakelock_blocker/wakelock_blocker 2>/dev/null
 fi
 
-log "v1.2: ksu=$(ls -d /sys/kernel/ksu 2>/dev/null || echo no) dyn_fsync=$(cat /sys/kernel/dyn_fsync/dyn_fsync_active 2>/dev/null) tricluster=$(cat /sys/kernel/tricluster/prime 2>/dev/null)"
+log "v1.3: ksu=$(ls -d /sys/kernel/ksu 2>/dev/null || echo no) dyn_fsync=$(cat /sys/kernel/dyn_fsync/dyn_fsync_active 2>/dev/null) tricluster=$(cat /sys/kernel/tricluster/prime 2>/dev/null)"

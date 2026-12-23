@@ -1,5 +1,5 @@
 #!/sbin/sh
-# PityKernel v1.2 - LG V50 (flashlmdd)
+# PityKernel v1.3 - LG V50 (flashlmdd)
 # Escribe la particion boot activa con el header y ramdisk limpios (sin
 # Magisk/Kitsune, os_version intacto para evitar init_user0_failed), instala
 # ksud UAPI 6 para KernelSU-Next, el tuning en /data/adb/service.d y los APKs.
@@ -46,9 +46,20 @@ if [ ! -s /tmp/pk/boot.img ]; then ui_print "ERROR: no pude extraer boot.img"; e
 
 OSV=$(dd if=/tmp/pk/boot.img bs=1 skip=44 count=4 2>/dev/null | od -An -tx1 | tr -d ' \n')
 ui_print "os_version = $OSV"
-if [ "$OSV" != "a601001e" ]; then
-  ui_print "AVISO: os_version no es 15.0.0/2026-06 (a601001e)."
-  ui_print "       Con otro valor puede volver init_user0_failed."
+# Verify boot.img against the SHA-256 manifest bundled in the zip.
+unzip -o "$ZIPFILE" SHA256SUMS -d /tmp/pk >/dev/null 2>&1
+if [ -s /tmp/pk/SHA256SUMS ] && command -v sha256sum >/dev/null 2>&1; then
+  EXP=$(grep ' boot.img$' /tmp/pk/SHA256SUMS | cut -d' ' -f1)
+  GOT=$(sha256sum /tmp/pk/boot.img | cut -d' ' -f1)
+  if [ -n "$EXP" ] && [ "$EXP" != "$GOT" ]; then
+    ui_print "ERROR: SHA-256 de boot.img no coincide con SHA256SUMS. Abortando."
+    exit 1
+  fi
+  [ -n "$EXP" ] && ui_print "SHA-256 boot.img OK: $EXP"
+fi
+# El header debe traer el os_version de la ROM (LineageOS 23.2 / Android 16).
+if [ -z "$OSV" ] || [ "$OSV" = "00000000" ]; then
+  ui_print "AVISO: os_version=0; reconstruye el zip con el TEMPLATE de tu ROM."
 fi
 
 ui_print "Escribiendo boot limpio (sin Magisk/Kitsune)..."
@@ -183,5 +194,5 @@ else
   ui_print "  pm install -r /sdcard/KernelSU-Next-manager.apk"
 fi
 
-ui_print "PityKernel v1.2 (KSU Next UAPI 6, ramdisk limpio) instalado. Reinicia."
+ui_print "PityKernel v1.3 (KSU Next UAPI 6, ramdisk limpio) instalado. Reinicia."
 exit 0

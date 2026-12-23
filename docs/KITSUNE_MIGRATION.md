@@ -1,11 +1,11 @@
-# Limpieza de Kitsune Mask y flash de PityKernel v1.2 con KernelSU-Next
+# Limpieza de Kitsune Mask y flash de PityKernel v1.3 con KernelSU-Next
 
 El conflicto ocurre porque un `boot.img` parcheado por Magisk/Kitsune lleva en
 el ramdisk un `/init` (`magiskinit`), `.backup/` y `overlay.d/`. Cualquier
 empaquetado que reutilice ese ramdisk (AnyKernel3 o un repack crudo con
 `TEMPLATE=/ruta/boot_patched.img`) arrastra Kitsune y pelea con KernelSU-Next.
 
-PityKernel v1.2 evita esto de tres formas:
+PityKernel v1.3 evita esto de tres formas:
 
 1. `packaging/mkboot.sh` sanitiza el ramdisk del `TEMPLATE`: restaura
    `.backup/init` como `/init`, elimina `.backup/` y `overlay.d/` (más lo listado
@@ -22,8 +22,8 @@ PityKernel v1.2 evita esto de tres formas:
 ## Pasos recomendados (slot activo actual: `_b`)
 
 1. **Backup y boot limpio**: no hace falta flashear un boot intermedio; el zip
-   v1.2 escribe el `boot` activo con header intacto (`os_version=15.0.0/2026-06`,
-   `a601001e`) y ramdisk stock limpio, verificando sha256. Aun así conviene
+   v1.3 escribe el `boot` activo con header intacto (el `os_version` de la ROM
+   Android 16 / LineageOS 23.2) y ramdisk stock limpio, verificando sha256. Aun así conviene
    guardar el backup que hace el propio instalador en
    `/sdcard/boot_backup-pity-<timestamp>.img` (o `/data/local/tmp/...`).
 
@@ -32,7 +32,7 @@ PityKernel v1.2 evita esto de tres formas:
    ```bash
    adb reboot recovery
    # En recovery: Apply update -> Apply from ADB
-   adb sideload packaging/PityKernel-4.14.355-openela-PityKernel+-flashlmdd-v1.2.zip
+   adb sideload packaging/PityKernel-4.14.357-openela-PityKernel+-flashlmdd-v1.3.zip
    ```
 
 3. **Limpiar Kitsune (app + restos)**. Si `/data` estaba montado durante el
@@ -92,7 +92,7 @@ PityKernel v1.2 evita esto de tres formas:
 
 Para volver al kernel stock con ramdisk limpio:
 
-- Usa el `boot.img` stock de tu ROM LineageOS 22.2 (extraído del zip de la ROM)
+- Usa el `boot.img` stock de tu ROM LineageOS 23.2 (extraído del zip de la ROM)
   y flasheálo por recovery/fastboot, **o**
 - Genera uno con `mkboot.sh` (que ahora sanitiza el ramdisk) usando el backup
   stock como template:

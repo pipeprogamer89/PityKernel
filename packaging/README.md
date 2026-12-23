@@ -1,10 +1,10 @@
 # Packaging a flashable zip
 
-The release zip is a **raw boot image write**, not an AnyKernel3 repack. It
+LineageOS 23.2 / Android 16. The release zip is a **raw boot image write**, not an AnyKernel3 repack. It
 contains:
 
 ```
-99pitykernel.sh                  memory/schedutil/v1.2 tuning + Kitsune cleanup (service.d)
+99pitykernel.sh                  memory/schedutil/v1.3 tuning + Kitsune cleanup (service.d)
 boot.img                         complete image, header and clean ramdisk from template
 PityKernelManager.apk            companion app (1.2.0)
 KernelSU-Next-manager.apk        KernelSU-Next manager UAPI 6 (v3.4.2-405, signature 79e590…)
@@ -84,7 +84,7 @@ It never touches `dtbo`, `super`, `data` or `metadata`. On boot,
 while preserving `/data/adb/ksu`, `/data/adb/modules`,
 `/data/adb/pitymanager`, `/data/adb/service.d` and `/data/adb/post-fs-data.d`.
 
-> `update-binary` warns when the image's `os_version` is not `15.0.0/2026-06`
-> (`a601001e`), the value of the ROM this release was built against. If your ROM
-> uses a different patch level, build the zip with **your own** `TEMPLATE` so the
-> header matches your firmware.
+> `update-binary` reports the `os_version` embedded in `boot.img` and warns if it
+> is zero. Always build the zip with a **`TEMPLATE` from your own LineageOS 23.2
+> (Android 16) ROM** so the header, patch level and clean ramdisk match your
+> firmware.

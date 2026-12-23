@@ -1,23 +1,23 @@
 # PityKernel
 
-Custom **Linux 4.14.355-openela** kernel for the **LG V50 ThinQ (`flashlmdd`)**
-running **LineageOS 22.2**, plus **PityKernel Manager**, a small companion app to
+Custom **Linux 4.14.357-openela** kernel for the **LG V50 ThinQ (`flashlmdd`)**
+running **LineageOS 23.2**, plus **PityKernel Manager**, a small companion app to
 tune it from the device.
 
 Built on top of [LineageOS/android_kernel_lge_sm8150](https://github.com/LineageOS/android_kernel_lge_sm8150)
-(branch `lineage-22.2`) with memory, display, GPU and security changes aimed at
+(branch `lineage-23.2`) with memory, display, GPU and security changes aimed at
 daily use on the Snapdragon 855.
 
 ```
-uname -r  ->  4.14.355-openela-PityKernel+
+uname -r  ->  4.14.357-openela-PityKernel+
 ```
 
 | | |
 |---|---|
 | **Device** | LG V50 ThinQ — `flashlmdd` (SM8150 / Snapdragon 855) |
-| **ROM** | LineageOS 22.2 (Android 15) |
-| **Kernel** | 4.14.355 + OpenELA patches |
-| **Base** | LineageOS `android_kernel_lge_sm8150`, branch `lineage-22.2`, commit `d4f335e` |
+| **ROM** | LineageOS 23.2 (Android 16) |
+| **Kernel** | 4.14.357 + OpenELA patches |
+| **Base** | LineageOS `android_kernel_lge_sm8150`, branch `lineage-23.2`, commit `d4f335e` |
 | **App** | `com.pitykernel.manager` (GPL-3.0) |
 
 ---
@@ -37,7 +37,7 @@ uname -r  ->  4.14.355-openela-PityKernel+
 
 Grab the flashable zip from the [**Releases**](../../releases) page:
 
-- `PityKernel-4.14.355-openela-PityKernel+-flashlmdd-v1.2.zip` — raw `boot.img` (ramdisk stock limpio) + tuning script + both APKs
+- `PityKernel-4.14.357-openela-PityKernel+-flashlmdd-v1.3.zip` — raw `boot.img` (ramdisk stock limpio) + tuning script + both APKs
 - `PityKernelManager.apk` — the companion app (1.2.0)
 - `KernelSU-Next-manager.apk` — KernelSU-Next manager (v3.4.2-405, UAPI 6) required for root
 - `SHA256SUMS.txt` — checksums
@@ -48,7 +48,7 @@ touching anything. It does **not** modify `dtbo`, `super`, `data` or `metadata`.
 
 ### Flash
 
-Only tested on **LineageOS 22.2**. Flash from the **LineageOS recovery** included
+Only tested on **LineageOS 23.2**. Flash from the **LineageOS recovery** included
 with the ROM, either via **ADB sideload** or from the **sdcard/internal storage**
 in the recovery.
 
@@ -57,7 +57,7 @@ in the recovery.
    - **ADB sideload**: choose **Apply update → Apply from ADB**, then run:
 
      ```bash
-     adb sideload PityKernel-4.14.355-openela-PityKernel+-flashlmdd-v1.2.zip
+     adb sideload PityKernel-4.14.357-openela-PityKernel+-flashlmdd-v1.3.zip
      ```
 
    - **From sdcard**: choose **Apply update → Apply from internal storage/sdcard**
@@ -66,7 +66,7 @@ in the recovery.
 4. Verify:
 
 ```bash
-adb shell 'uname -r'          # 4.14.355-openela-PityKernel+
+adb shell 'uname -r'          # 4.14.357-openela-PityKernel+
 adb shell 'ls /sys/class/kcal'
 ```
 
@@ -93,7 +93,20 @@ the stock boot image of your ROM using fastboot or your usual method.
 
 ---
 
-## What's new in v1.2
+## What's new in v1.3
+
+- **LineageOS 23.2 / Android 16 port**: rebased on `lineage-23.2` for
+  `flashlmdd`, with the refreshed SM8150 drivers, DTS and
+  `4.14.357-openela` (was `4.14.355-openela`).
+- **Android 16 boot packaging**: `mkboot.sh` preserves the ROM's own header
+  (`os_version` / patch level) from the stock template, and `update-binary`
+  no longer requires the Android 15 `os_version` (`a601001e`); it only warns
+  when the value is zero. The zip also bundles a `SHA256SUMS` manifest and
+  verifies `boot.img` before flashing.
+- **Manager 1.2.0**: about screen updated for `4.14.357-openela` (same app
+  version and feature set as v1.2).
+
+Included from v1.2:
 
 - **Simple LMK**: reclaim threshold `pressure >= 95` (instead of only `100`),
   `needs_reclaim` cleared before `scan_and_kill()`, `MINFREE=384` MiB and a

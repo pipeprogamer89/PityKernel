@@ -1174,7 +1174,7 @@ public class MainActivity extends Activity {
         TextView a = Ui.caption(this,
                 "PityKernel Manager 1.2 · por pipecitooficial · app propia basada en la arquitectura de "
                         + "RvKernel-Manager (GPLv3). Adaptada a los nodos de PityKernel "
-                        + "4.14.355-openela para LG V50 (flashlmdd). No modifica el kernel.");
+                        + "4.14.357-openela para LG V50 (flashlmdd). No modifica el kernel.");
         a.setPadding(0, Ui.dp(this, 6), 0, 0);
         about.addView(a);
         col.addView(about);

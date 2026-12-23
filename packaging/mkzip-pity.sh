@@ -14,7 +14,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 KERNEL_DIR="${KERNEL_DIR:-$(cd "$HERE/.." && pwd)}"
 KVER="$(cat "$KERNEL_DIR/out/include/config/kernel.release" 2>/dev/null || echo unknown)"
-ZIP="${ZIP:-$PWD/PityKernel-${KVER}-flashlmdd-v1.2.zip}"
+ZIP="${ZIP:-$PWD/PityKernel-${KVER}-flashlmdd-v1.3.zip}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -57,6 +57,13 @@ if [ -f "$KSU_KSUS" ]; then
 else
 	echo "!! WARNING: ksud UAPI 6 not found (set KSU_KSUS or place it at $HERE/ksud)"
 fi
+
+# SHA-256 manifest of the staged flashable payload (verified by update-binary).
+( cd "$WORK" && : > SHA256SUMS
+  for f in boot.img ksud 99pitykernel.sh PityKernelManager.apk \
+           KernelSU-Next-manager.apk META-INF/com/google/android/update-binary; do
+    [ -f "$f" ] && sha256sum "$f" >> SHA256SUMS
+  done )
 
 rm -f "$ZIP"
 ( cd "$WORK" && zip -r9q "$ZIP" . )
